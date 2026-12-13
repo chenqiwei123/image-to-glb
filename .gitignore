@@ -1,0 +1,5 @@
+# 由本地 serve.py 预览时产生的缓存
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

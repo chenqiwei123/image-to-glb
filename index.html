@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片转 GLB · 单图浮雕建模</title>
+<link rel="stylesheet" href="./css/style.css?v=24">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <header class="brand">
+      <div class="logo">圆</div>
+      <div class="brand-text">
+        <h1>图片转 GLB</h1>
+        <p>单图浮雕建模 · 纯本地运行</p>
+      </div>
+    </header>
+
+    <div class="scroll">
+
+      <section class="card">
+        <h2><span>01</span>图像</h2>
+        <div id="dropzone" class="dropzone">
+          <img id="thumb" alt="">
+          <div class="dz-empty">
+            <div class="dz-icon">＋</div>
+            <strong>拖入图片</strong>
+            <span>点击选择 · JPG / PNG / WebP</span>
+          </div>
+          <div class="dz-meta">
+            <span id="fileName">未选择图片</span>
+            <span id="fileRes"></span>
+          </div>
+        </div>
+        <input id="fileInput" type="file" accept="image/*" hidden>
+        <div class="row">
+          <button id="pickBtn" class="btn ghost">选择图片</button>
+          <button id="demoBtn" class="btn ghost">用示例图</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span>02</span>建模方式</h2>
+        <div class="segmented" id="modeSeg">
+          <button data-value="subject">主体 3D</button>
+          <button data-value="arch" class="on">建筑推断</button>
+          <button data-value="relief">浮雕板</button>
+        </div>
+        <p class="hint warn" id="modeHint">识别建筑主体：正立面用照片，侧面按开间柱廊生成，屋顶按举折曲面建模（不是把照片立起来）。</p>
+
+        <div id="archBox">
+          <div class="field">
+            <label>屋顶高度<span class="val" id="archRoofVal">0.20</span></label>
+            <input type="range" id="archRoof" min="0.08" max="0.4" step="0.01" value="0.2">
+          </div>
+          <div class="field">
+            <label>出檐<span class="val" id="archEaveVal">0.060</span></label>
+            <input type="range" id="archEave" min="0.02" max="0.16" step="0.005" value="0.06">
+          </div>
+          <div class="field">
+            <label>进深比<span class="val" id="archDepthVal">0.55</span></label>
+            <input type="range" id="archDepth" min="0.35" max="0.95" step="0.01" value="0.55">
+          </div>
+          <div class="field">
+            <label>翼角起翘<span class="val" id="archFlareVal">0.028</span></label>
+            <input type="range" id="archFlare" min="0" max="0.1" step="0.002" value="0.028">
+          </div>
+          <div class="field">
+            <label>立面浮雕<span class="val" id="archReliefVal">0.014</span></label>
+            <input type="range" id="archRelief" min="0" max="0.08" step="0.002" value="0.014">
+          </div>
+        </div>
+
+        <div class="segmented" id="sourceSeg" style="margin-top:12px">
+          <button data-value="luminance">亮度</button>
+          <button data-value="invert">反相</button>
+          <button data-value="ai" class="on">AI 深度</button>
+        </div>
+        <p class="hint warn" id="sourceHint">由 AI 估计远近关系，适合实景照片。首次使用需联网下载约 30MB 模型。</p>
+      </section>
+
+      <section class="card">
+        <h2><span>03</span>形态</h2>
+
+        <div class="field">
+          <label>网格精度<span class="val" id="segmentsVal">260</span></label>
+          <input type="range" id="segments" min="64" max="320" step="8" value="260">
+        </div>
+
+        <div class="field">
+          <label>浮雕深度<span class="val" id="depthVal">0.20</span></label>
+          <input type="range" id="depth" min="0.02" max="0.6" step="0.01" value="0.2">
+        </div>
+
+        <div class="field">
+          <label id="thicknessLabel">底板厚度<span class="val" id="thicknessVal">0.06</span></label>
+          <input type="range" id="thickness" min="0" max="0.25" step="0.01" value="0.06">
+        </div>
+
+        <div class="field">
+          <label>细节增强<span class="val" id="detailVal">0.35</span></label>
+          <input type="range" id="detail" min="0" max="2" step="0.05" value="0.35">
+        </div>
+
+        <div class="field">
+          <label>平滑<span class="val" id="blurVal">1.4</span></label>
+          <input type="range" id="blur" min="0" max="6" step="0.1" value="1.4">
+        </div>
+
+        <div class="field">
+          <label>对比<span class="val" id="contrastVal">1.05</span></label>
+          <input type="range" id="contrast" min="0.5" max="2.5" step="0.05" value="1.05">
+        </div>
+
+        <div class="field">
+          <label>伽马<span class="val" id="gammaVal">1.00</span></label>
+          <input type="range" id="gamma" min="0.4" max="2.2" step="0.05" value="1">
+        </div>
+
+        <div class="field">
+          <label>边缘羽化<span class="val" id="featherVal">0.08</span></label>
+          <input type="range" id="feather" min="0" max="0.25" step="0.01" value="0.08">
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span>04</span>显示</h2>
+        <div class="toggles">
+          <label class="switch"><input type="checkbox" id="textured" checked><i></i><span>贴图</span></label>
+          <label class="switch"><input type="checkbox" id="wireframe"><i></i><span>线框</span></label>
+          <label class="switch"><input type="checkbox" id="autoRotate"><i></i><span>自动旋转</span></label>
+        </div>
+        <div class="row">
+          <button id="resetViewBtn" class="btn ghost">复位视角</button>
+          <a href="./viewer.html" class="btn ghost" target="_blank" rel="noopener">GLB 查看器</a>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span>05</span>预览图</h2>
+        <div class="preview-wrap">
+          <canvas id="previewCanvas" width="480" height="360"></canvas>
+          <div class="preview-empty" id="previewEmpty">生成后自动截取预览图</div>
+        </div>
+        <div class="row">
+          <button id="snapshotBtn" class="btn ghost">保存预览图</button>
+          <button id="viewsBtn" class="btn ghost">四视图</button>
+          <button id="exportBtn" class="btn primary">导出 GLB</button>
+        </div>
+        <p class="hint" id="exportInfo">GLB 会连同贴图一起打包，双击即可用系统 3D 查看器打开。</p>
+      </section>
+
+      <section class="card stats-card">
+        <h2><span>06</span>模型信息</h2>
+        <dl class="stats">
+          <div><dt>顶点</dt><dd id="statVerts">—</dd></div>
+          <div><dt>三角面</dt><dd id="statTris">—</dd></div>
+          <div><dt>尺寸</dt><dd id="statSize">—</dd></div>
+          <div><dt>状态</dt><dd id="statState">待生成</dd></div>
+        </dl>
+      </section>
+
+      <p class="foot">左键旋转 · 滚轮缩放 · 右键平移 · 可直接 Ctrl+V 粘贴图片</p>
+    </div>
+  </aside>
+
+  <main id="stage">
+    <div id="canvasHost"></div>
+    <div class="stage-top">
+      <div class="chip" id="modelChip">未载入模型</div>
+      <div class="chip ghost" id="busyChip" hidden><span class="spinner"></span><span id="busyText">处理中…</span></div>
+    </div>
+    <div class="stage-drop" id="stageDrop" hidden><span>松开以载入图片</span></div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script type="module" src="./js/app.js?v=28"></script>
+</body>
+</html>

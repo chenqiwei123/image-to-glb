@@ -30,15 +30,23 @@ if errorlevel 1 (
 echo.
 echo Pushing to GitHub ...
 git push
-if errorlevel 1 (
-  echo.
-  echo [ERROR] git push failed.
-  echo On a new PC, sign in to GitHub once in the browser, or configure a PAT:
-  echo   git config --global credential.helper manager
-  pause
-  exit /b 1
-)
+if not errorlevel 1 goto push_ok
 
+echo.
+echo [INFO] Push via configured proxy failed. Retrying with direct connection ...
+set "NO_PROXY=*"
+set "no_proxy=*"
+git -c http.proxy= -c https.proxy= push
+if not errorlevel 1 goto push_ok
+
+echo.
+echo [ERROR] git push failed via both proxy and direct connection.
+echo On a new PC, sign in to GitHub once in the browser, or configure a PAT:
+echo   git config --global credential.helper manager
+pause
+exit /b 1
+
+:push_ok
 echo.
 echo [OK] Pushed. GitHub Pages rebuilds in about 1 minute.
 echo      https://chenqiwei123.github.io/image-to-glb/

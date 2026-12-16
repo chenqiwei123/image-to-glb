@@ -107,6 +107,8 @@
 
 > 首次在新电脑 `git push` 时，按提示登录一次 GitHub（Git Credential Manager 会记住凭证）；也可以用 Personal Access Token。`output/` 里的效果图 PNG 随仓库同步，所以每台电脑拉下来都能看到最新 README 效果图。
 
+> **网络 / 代理自动兜底**：两个 `.bat` 都内置「先走配置代理，失败自动改直连重试」。若本机 git 配了失效代理（例如 `127.0.0.1:65533` 对应的代理软件没开），脚本会自动绕过代理直连 GitHub，不用手动改配置。想彻底清掉失效代理可执行 `git config --global --unset http.proxy` 和 `git config --global --unset https.proxy`（在必须走代理的网络里再重新设置即可）。
+
 ---
 
 ## 两种打开方式
@@ -270,6 +272,7 @@ AI 模式首次使用要从 HuggingFace 下载约 30MB 模型，之后走浏览�
 - **模型边缘有小锯齿**：把「网格精度」拉到 300 以上。
 - **端口被占用**：`serve.py` 检测到 8123 已被占用时会直接提示并打开浏览器，不会报错退出。
 - **新电脑拉取后看不到最新效果图**：确认 `git pull` 成功、`output/` 下 PNG 已更新；GitHub Pages 约 1 分钟后重建。
+- **双击推送 / 同步报 `Failed to connect to 127.0.0.1 port 65533`（或其它代理端口）**：git 配置的本地代理软件没启动。两个 `.bat` 会自动直连重试；若仍失败，启动对应代理软件，或用 `git config --global --unset http.proxy`、`git config --global --unset https.proxy` 清除失效代理后再双击。
 
 ## 二次开发
 

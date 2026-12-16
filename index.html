@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 15 16 5l12 10' fill='none' stroke='%23c8402f' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M7 16h18v11H7z' fill='%23e8e0d1'/%3E%3Cpath d='M7 16h18v4H7z' fill='%232f3f63'/%3E%3C/svg%3E"><title>图片转 GLB · 建筑推断 / 主体 3D / 浮雕板</title>
-<link rel="stylesheet" href="./css/style.css?v=25">
+<link rel="stylesheet" href="./css/style.css?v=26">
 <script type="importmap">
 {
   "imports": {
@@ -85,6 +85,20 @@
           <button data-value="ai" class="on">AI 深度</button>
         </div>
         <p class="hint warn" id="sourceHint">由 AI 估计远近关系，适合实景照片。首次使用需联网下载约 30MB 模型。</p>
+      </section>
+
+      <section class="card" id="roiCard" hidden>
+        <h2>主体范围 · 建筑推断</h2>
+        <p class="hint">在图上<b style="color:#7fdcff">拖框</b>圈出要推断的那一栋（主楼 / 配楼 / 亭子 / 游廊），框内作为正立面并据此推理侧、背、顶；可拖动框体、拖角调整。不框则自动识别最高屋顶的主楼。</p>
+        <div class="mask-stage" id="roiStage">
+          <canvas id="roiCanvas"></canvas>
+          <div class="mask-loading" id="roiLoading" hidden>正在识别主体…</div>
+        </div>
+        <div class="row">
+          <button id="roiAutoBtn" class="btn ghost">恢复自动识别</button>
+          <button id="roiApplyBtn" class="btn primary">应用框选并重新推断</button>
+        </div>
+        <p class="hint" id="roiStatus" style="margin-bottom:0"></p>
       </section>
 
       <section class="card" id="maskCard" hidden>
@@ -213,6 +227,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script type="module" src="./js/app.js?v=29"></script>
+<script type="module" src="./js/app.js?v=33"></script>
 </body>
 </html>

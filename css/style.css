@@ -552,7 +552,8 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
   place-items: center;
 }
 
-#maskCanvas {
+#maskCanvas,
+#roiCanvas {
   display: block;
   width: 100%;
   height: auto;

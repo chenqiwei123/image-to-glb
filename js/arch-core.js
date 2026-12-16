@@ -106,7 +106,7 @@ export function makeStoneCanvas() {
  * 石台基 / 下层柱廊拱窗 / 栏杆 / 上层拱窗 / 阁楼直棂窗 / 檐口
  * 颜色从正立面贴图里取（石作、抹灰各取中位色），保证四面同源。
  */
-export function makeSideCanvas(bodyH, depth, skirtAt = 0.55, palette = null) {
+export function makeSideCanvas(bodyH, depth, skirtAt = 0.55, palette = null, bays = 5) {
   const W = 800;
   const H = Math.round((W * bodyH) / Math.max(0.001, depth));
   const c = canvasOf(W, H);
@@ -126,7 +126,7 @@ export function makeSideCanvas(bodyH, depth, skirtAt = 0.55, palette = null) {
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
 
-  const bays = 5;
+  // bays 由 buildArchGroup 按“正面柱距模数 × 进深”推算，不再写死
   const colW = W * 0.032;
   const margin = W * 0.035;
 
@@ -290,7 +290,14 @@ export function makeSideCanvas(bodyH, depth, skirtAt = 0.55, palette = null) {
  * 再在屋檐下方量墙身（白色石作 + 粉色抹灰）的实际宽度。
  * 只看颜色与连通性，不依赖特定建筑类型。
  */
-export function detectHall(pixels, w, h) {
+export function detectHall(pixels, w, h, roi = null) {
+  // roi（采样坐标 {x,y,w,h}）：用户框选的主体范围；只在该范围内找屋顶 / 量墙身。
+  // 不传 roi 时在全图自动找“最高的那片琉璃瓦屋顶”。
+  const rx0 = roi ? Math.max(0, Math.floor(roi.x)) : 0;
+  const ry0 = roi ? Math.max(0, Math.floor(roi.y)) : 0;
+  const rx1 = roi ? Math.min(w, Math.ceil(roi.x + roi.w)) : w;
+  const ry1 = roi ? Math.min(h, Math.ceil(roi.y + roi.h)) : Math.floor(h * 0.62);
+
   const red = new Uint8Array(w * h);
   const wall = new Uint8Array(w * h);
   for (let i = 0, p = 0; i < w * h; i++, p += 4) {
@@ -302,21 +309,35 @@ export function detectHall(pixels, w, h) {
     if (isPink || isStone) wall[i] = 1;
   }
 
-  const fallback = () => ({
-    ok: false,
-    cx: w * 0.5,
-    bodyW: w * 0.5,
-    eaveY: h * 0.19,
-    bodyBottom: h * 0.62,
-    roofW: w * 0.54,
-  });
+  const fallback = () => {
+    if (roi) {
+      const rw = rx1 - rx0, rh = ry1 - ry0;
+      return {
+        ok: false,
+        cx: rx0 + rw / 2,
+        bodyW: rw * 0.8,
+        eaveY: ry0 + rh * 0.26,
+        bodyBottom: ry1,
+        roofW: rw * 0.8,
+        roofTop: ry0,
+      };
+    }
+    return {
+      ok: false,
+      cx: w * 0.5,
+      bodyW: w * 0.5,
+      eaveY: h * 0.19,
+      bodyBottom: h * 0.62,
+      roofW: w * 0.54,
+    };
+  };
 
-  // 连通域：取"顶边最高"的红色块（最高的屋顶 = 主体建筑）
+  // 连通域：取“顶边最高”的红色块（最高的屋顶 = 主体建筑）；框选时只在 roi 内找
   const seen = new Uint8Array(w * h);
   const stack = new Int32Array(w * h);
   let best = null;
-  for (let y = 0; y < Math.floor(h * 0.62); y++) {
-    for (let x = 0; x < w; x++) {
+  for (let y = ry0; y < ry1; y++) {
+    for (let x = rx0; x < rx1; x++) {
       const s = y * w + x;
       if (!red[s] || seen[s]) continue;
       let sp = 0;
@@ -335,7 +356,7 @@ export function detectHall(pixels, w, h) {
         for (let k = 0; k < 4; k++) {
           const nx2 = cx2 + (k === 0 ? 1 : k === 1 ? -1 : 0);
           const ny2 = cy + (k === 2 ? 1 : k === 3 ? -1 : 0);
-          if (nx2 < 0 || nx2 >= w || ny2 < 0 || ny2 >= h) continue;
+          if (nx2 < rx0 || nx2 >= rx1 || ny2 < ry0 || ny2 >= ry1) continue;
           const j = ny2 * w + nx2;
           if (red[j] && !seen[j]) {
             seen[j] = 1;
@@ -355,15 +376,17 @@ export function detectHall(pixels, w, h) {
   const roofW = best.maxX - best.minX;
   let cx = (best.minX + best.maxX) / 2;
 
-  // 墙身实测宽度：屋檐下方取若干行，找石作/抹灰的水平范围
+  // 墙身实测宽度：屋檐下方取若干行，找石作/抹灰的水平范围（框选时限制在 roi 内）
+  const wallYMax = roi ? Math.min(ry1 - 1, h - 2) : h - 2;
+  const wallXMax = roi ? rx1 - 1 : w - 1;
   const widths = [];
   const centers = [];
-  const y0 = Math.min(h - 2, Math.round(eaveY + roofW * 0.1));
-  const y1 = Math.min(h - 2, Math.round(eaveY + roofW * 0.42));
+  const y0 = Math.max(ry0, Math.min(wallYMax, Math.round(eaveY + roofW * 0.1)));
+  const y1 = Math.max(y0, Math.min(wallYMax, Math.round(eaveY + roofW * 0.42)));
   for (let y = y0; y <= y1; y++) {
     let lo = -1, hi = -1;
-    const xa = Math.max(0, Math.round(cx - roofW * 0.82));
-    const xb = Math.min(w - 1, Math.round(cx + roofW * 0.82));
+    const xa = Math.max(rx0, Math.round(cx - roofW * 0.82));
+    const xb = Math.min(wallXMax, Math.round(cx + roofW * 0.82));
     for (let x = xa; x <= xb; x++) {
       if (wall[y * w + x]) {
         if (lo < 0) lo = x;
@@ -388,7 +411,7 @@ export function detectHall(pixels, w, h) {
   // 三层楼阁的立面高宽比经验值 ≈ 0.70
   // 略微内缩 2.5%：避免把墙外的天空/树影裁进贴图边缘
   bodyW *= 0.975;
-  const bodyBottom = Math.min(h - 2, eaveY + bodyW * 0.7);
+  const bodyBottom = Math.min(roi ? ry1 - 1 : h - 2, eaveY + bodyW * 0.7);
 
   return { ok: true, cx, bodyW, eaveY, bodyBottom, roofW, roofTop: best.minY };
 }
@@ -422,9 +445,10 @@ function deSky(g, W, H) {
     const r = d[i], gg = d[i + 1], b = d[i + 2];
     const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
     const lum = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
-    return b - r > 6 && b > 140 && mx - mn < 58 && lum > 128 && gg > r - 30;
+    // 放宽到淡蓝 / 灰蓝天空（含树影前的亮天空）；白柱、粉墙 b-r 为负，不会被误判
+    return b - r > 4 && b > 118 && mx - mn < 74 && lum > 112 && gg > r - 36;
   };
-  const yMax = Math.round(H * 0.66);
+  const yMax = Math.round(H * 0.82);
   for (let y = 0; y < yMax; y++) {
     const row = y * W;
     let xl = 0;
@@ -657,6 +681,7 @@ const DEFAULT_ARCH = {
   skirtAt: 0.635,
   plinthH: 0.042,
   plinthOut: 0.035,
+  sideBays: 0, // 0 = 按正面柱距模数与进深自动推算
 };
 
 /** 从正立面贴图取石作/抹灰的代表色，侧墙沿用同一套配色 */
@@ -739,7 +764,11 @@ export function buildArchGroup({ facadeCanvas, reliefAt, aspect, params = {} }) 
   const matTrim = new THREE.MeshStandardMaterial({ color: 0x2f3f63, roughness: 0.7, metalness: 0.05 });
   const matFacade = new THREE.MeshStandardMaterial({ map: texFromCanvas(facadeCanvas), roughness: 0.85, metalness: 0 });
   matFacade.map.wrapS = matFacade.map.wrapT = THREE.ClampToEdgeWrapping;
-  const sideCanvas = makeSideCanvas(bodyH, D, skirtAt, paletteOf(facadeCanvas));
+  // 侧面开间数按“与正面同一柱距模数”推算：正面约 6.2 个开间/面阔，
+  // 侧面进深 D 方向按同一柱距排开间，得到 3~7 间。单张正立面无法实测进深，
+  // 因此这是符合“开间模数统一”的合理推断，而非测量值。
+  const sideBays = P.sideBays > 0 ? P.sideBays : clamp(Math.round(D / (W / 6.2)), 3, 7);
+  const sideCanvas = makeSideCanvas(bodyH, D, skirtAt, paletteOf(facadeCanvas), sideBays);
   const matSide = new THREE.MeshStandardMaterial({ map: texFromCanvas(sideCanvas), roughness: 0.82, metalness: 0 });
   matSide.map.wrapS = matSide.map.wrapT = THREE.ClampToEdgeWrapping;
 

@@ -13,7 +13,8 @@ import {
 import { estimateDepth } from './depth-ai.js';
 import { segmentSubject, maskFromDepth, makeMaskSampler } from './subject.js?v=29';
 import { MaskEditor } from './mask-editor.js?v=1';
-import { detectHall, cropFacade, buildArchGroup } from './arch-core.js?v=28';
+import { RoiEditor } from './roi-editor.js?v=1';
+import { detectHall, cropFacade, buildArchGroup } from './arch-core.js?v=32';
 
 /* ---------------- state ---------------- */
 const params = {
@@ -37,6 +38,7 @@ const state = {
   aiMask: null,
   det: null,
   facadeCanvas: null,
+  archRoi: null, // 建筑推断手动框选的主体（采样像素坐标）；null=自动检测
   group: null,
   building: false,
 };
@@ -93,6 +95,31 @@ const maskEditor = new MaskEditor({
 maskEditor.onApply = (mask) => {
   state.mask = mask;
   toast('蒙版已应用，正在重新生成…');
+  rebuild(false);
+};
+
+/* ---------------- 建筑主体框选编辑器（建筑推断模式） ---------------- */
+const roiEditor = new RoiEditor({
+  card: $('roiCard'),
+  canvas: $('roiCanvas'),
+  stage: $('roiStage'),
+  applyBtn: $('roiApplyBtn'),
+  autoBtn: $('roiAutoBtn'),
+  statusEl: $('roiStatus'),
+  loadingEl: $('roiLoading'),
+});
+roiEditor.onApply = (roi) => {
+  state.archRoi = roi;
+  state.det = null;
+  state.facadeCanvas = null;
+  toast('已按框选主体重新推断侧 / 背 / 顶…');
+  rebuild(false);
+};
+roiEditor.onAuto = () => {
+  state.archRoi = null;
+  state.det = null;
+  state.facadeCanvas = null;
+  toast('已恢复自动识别主楼');
   rebuild(false);
 };
 
@@ -339,9 +366,40 @@ function makeArchRelief(det, useDepth) {
   };
 }
 
+/** 自动检测结果 → 框选编辑器的建议矩形（采样坐标，含出檐 / 鸱吻 / 台基余量） */
+function detToRoi(d) {
+  const bodyW = d.bodyW || 1;
+  const roofTop = d.roofTop != null ? d.roofTop : d.eaveY - bodyW * 0.12;
+  const padX = bodyW * 0.07;
+  const padTop = bodyW * 0.03;
+  const padBot = bodyW * 0.05;
+  let x = d.cx - bodyW / 2 - padX;
+  let y = roofTop - padTop;
+  let w = bodyW + padX * 2;
+  let h = d.bodyBottom - roofTop + padTop + padBot;
+  x = Math.max(0, x);
+  y = Math.max(0, y);
+  w = Math.min(state.pixelW - x, w);
+  h = Math.min(state.pixelH - y, h);
+  return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+}
+
 function buildArchModel(p, sourceOverride) {
-  if (!state.det) state.det = detectHall(state.pixels, state.pixelW, state.pixelH);
+  // 手动框选：只在用户框定的主体范围内检测屋顶 / 墙身；否则全图自动检测最高屋顶
+  if (!state.det) {
+    state.det = detectHall(state.pixels, state.pixelW, state.pixelH, state.archRoi);
+  }
   const det = state.det;
+
+  // 框选编辑器底图 + 自动建议框（手动框由编辑器自身保持，不被自动框覆盖）
+  // reset() 会在新图时隐藏卡片，这里在 arch 建模时确保重新显示
+  roiEditor.setVisible(true);
+  if (roiEditor.img !== state.img) {
+    roiEditor.setImage(state.img, state.pixelW, state.pixelH);
+  }
+  if (!state.archRoi) {
+    roiEditor.setAutoRect(detToRoi(det));
+  }
 
   if (!state.facadeCanvas) {
     const kx = state.imgW / state.pixelW;
@@ -395,7 +453,9 @@ async function rebuild(resetCache = false) {
     state.aiMask = null;
     state.det = null;
     state.facadeCanvas = null;
+    state.archRoi = null;
     maskEditor.reset();
+    roiEditor.reset();
   }
 
   const wantsSubject = params.mode === 'subject';
@@ -805,6 +865,8 @@ function syncModeUI() {
 
   // 蒙版编辑器只在主体 3D 模式显示（蒙版未生成时显示加载态）
   maskEditor.setVisible(params.mode === 'subject');
+  // 主体框选编辑器只在建筑推断模式显示
+  roiEditor.setVisible(params.mode === 'arch');
 
   const lbl = $('thicknessLabel');
   if (lbl && lbl.firstChild) {
@@ -940,4 +1002,4 @@ if (bootImg) {
 }
 
 // 调试入口：控制台可访问 __debug.viewer / __debug.state / __debug.maskEditor
-window.__debug = { viewer, state, params, maskEditor };
+window.__debug = { viewer, state, params, maskEditor, roiEditor };

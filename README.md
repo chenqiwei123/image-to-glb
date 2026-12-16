@@ -107,7 +107,7 @@
 
 > 首次在新电脑 `git push` 时，按提示登录一次 GitHub（Git Credential Manager 会记住凭证）；也可以用 Personal Access Token。`output/` 里的效果图 PNG 随仓库同步，所以每台电脑拉下来都能看到最新 README 效果图。
 
-> **网络 / 代理自动兜底**：两个 `.bat` 都内置「先走配置代理，失败自动改直连重试」。若本机 git 配了失效代理（例如 `127.0.0.1:65533` 对应的代理软件没开），脚本会自动绕过代理直连 GitHub，不用手动改配置。想彻底清掉失效代理可执行 `git config --global --unset http.proxy` 和 `git config --global --unset https.proxy`（在必须走代理的网络里再重新设置即可）。
+> **网络 / 代理 / SSH 自动兜底**：两个 `.bat` 都按「配置代理 → 直连 HTTPS → 绕过全局重写走 SSH」三级自动重试。若本机 git 配了失效代理（例如 `127.0.0.1:65533` 对应的代理软件没开），或全局 `.gitconfig` 里有 `url.insteadOf` 把 SSH 强制改写成 HTTPS，脚本会自动绕过，无需手动改配置。公司电脑已验证：HTTPS 直连被干扰时，SSH（22 端口，`~/.ssh/id_rsa`）可正常推送。想彻底清掉失效代理可执行 `git config --global --unset http.proxy` 和 `git config --global --unset https.proxy`；其它电脑若要走 SSH，需把 `~/.ssh/id_rsa.pub` 加到 GitHub → Settings → SSH and GPG keys。
 
 ---
 
@@ -272,7 +272,7 @@ AI 模式首次使用要从 HuggingFace 下载约 30MB 模型，之后走浏览�
 - **模型边缘有小锯齿**：把「网格精度」拉到 300 以上。
 - **端口被占用**：`serve.py` 检测到 8123 已被占用时会直接提示并打开浏览器，不会报错退出。
 - **新电脑拉取后看不到最新效果图**：确认 `git pull` 成功、`output/` 下 PNG 已更新；GitHub Pages 约 1 分钟后重建。
-- **双击推送 / 同步报 `Failed to connect to 127.0.0.1 port 65533`（或其它代理端口）**：git 配置的本地代理软件没启动。两个 `.bat` 会自动直连重试；若仍失败，启动对应代理软件，或用 `git config --global --unset http.proxy`、`git config --global --unset https.proxy` 清除失效代理后再双击。
+- **双击推送 / 同步报 `Failed to connect to 127.0.0.1 port 65533`（或其它代理端口）/ `Connection was reset`**：git 配置的本地代理软件没启动，或当前网络对 HTTPS 访问 GitHub 被干扰。两个 `.bat` 会依次尝试「配置代理 → 直连 HTTPS → SSH（绕过全局 `insteadOf` 重写）」；公司电脑已验证 SSH 22 端口可用。若三级都失败：启动代理软件，或用 `git config --global --unset http.proxy`、`git config --global --unset https.proxy` 清除失效代理，或在本机配置 SSH key 并把公钥加到 GitHub。
 
 ## 二次开发
 

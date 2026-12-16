@@ -33,16 +33,30 @@ git push
 if not errorlevel 1 goto push_ok
 
 echo.
-echo [INFO] Push via configured proxy failed. Retrying with direct connection ...
+echo [INFO] Push via configured proxy failed. Retrying direct HTTPS ...
 set "NO_PROXY=*"
 set "no_proxy=*"
 git -c http.proxy= -c https.proxy= push
 if not errorlevel 1 goto push_ok
 
 echo.
-echo [ERROR] git push failed via both proxy and direct connection.
-echo On a new PC, sign in to GitHub once in the browser, or configure a PAT:
-echo   git config --global credential.helper manager
+echo [INFO] Direct HTTPS failed. Retrying via SSH (bypass global rewrite/proxy) ...
+set "EMPTY_GITCFG=%TEMP%\image-to-glb-empty-gitconfig"
+type nul > "%EMPTY_GITCFG%"
+set "GIT_CONFIG_GLOBAL=%EMPTY_GITCFG%"
+set "GIT_CONFIG_NOSYSTEM=1"
+set "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=accept-new -o BatchMode=yes"
+git push git@github.com:chenqiwei123/image-to-glb.git main
+if not errorlevel 1 goto push_ok
+
+echo.
+echo [ERROR] git push failed via proxy, direct HTTPS and SSH.
+echo Try one of:
+echo   1) Start the proxy software for the configured 127.0.0.1 port, then rerun.
+echo   2) Clear a dead proxy:
+echo        git config --global --unset http.proxy
+echo        git config --global --unset https.proxy
+echo   3) Use SSH: add your id_rsa.pub to GitHub -^> Settings -^> SSH and GPG keys.
 pause
 exit /b 1
 

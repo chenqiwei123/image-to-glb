@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GLB 效果图渲染 · 四视图 / 预览</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #06080b; overflow: hidden; }
+    /* 固定大尺寸画布，避免内置浏览器视口为 0 时渲染空白 */
+    #vhost { position: fixed; left: 0; top: 0; width: 1280px; height: 960px; }
+    #bar {
+      position: fixed; left: 14px; top: 14px; z-index: 9; max-width: 460px;
+      color: #cfe0ff; font: 13px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      background: rgba(10, 14, 20, .78); border: 1px solid rgba(120,160,220,.25);
+      padding: 10px 14px; border-radius: 10px; backdrop-filter: blur(6px);
+    }
+    #bar b { color: #fff; }
+    #bar button {
+      margin: 8px 8px 0 0; padding: 6px 14px; border-radius: 8px; cursor: pointer;
+      border: 1px solid rgba(120,160,220,.4); background: #16202f; color: #dce8ff;
+      font: 13px "Microsoft YaHei", system-ui, sans-serif;
+    }
+    #bar button:hover { background: #1f2d44; }
+    #info { color: #8fa6c8; font-size: 12px; }
+    #status.ok { color: #8fe0b0; }
+    #status.err { color: #ff9a9a; }
+  </style>
+</head>
+<body>
+  <div id="vhost"></div>
+  <div id="bar">
+    <div id="status">正在加载 GLB…</div>
+    <div id="info"></div>
+    <button id="bFour">导出四视图 PNG</button>
+    <button id="bPrev">导出预览图 PNG</button>
+  </div>
+  <script type="module" src="./js/render-page.js"></script>
+</body>
+</html>

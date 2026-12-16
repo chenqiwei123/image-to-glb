@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 15 16 5l12 10' fill='none' stroke='%23c8402f' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M7 16h18v11H7z' fill='%23e8e0d1'/%3E%3Cpath d='M7 16h18v4H7z' fill='%232f3f63'/%3E%3C/svg%3E"><title>图片转 GLB · 建筑推断 / 主体 3D / 浮雕板</title>
-<link rel="stylesheet" href="./css/style.css?v=24">
+<link rel="stylesheet" href="./css/style.css?v=25">
 <script type="importmap">
 {
   "imports": {
@@ -85,6 +85,35 @@
           <button data-value="ai" class="on">AI 深度</button>
         </div>
         <p class="hint warn" id="sourceHint">由 AI 估计远近关系，适合实景照片。首次使用需联网下载约 30MB 模型。</p>
+      </section>
+
+      <section class="card" id="maskCard" hidden>
+        <h2>蒙版编辑 · 主体 3D</h2>
+        <p class="hint">AI 自动抠图后可手动修正：<b style="color:#ff9a9a">红色半透明</b>＝将被删除，原色＝保留。用画笔把误删的配楼 / 游廊 / 喷泉补回，或把误留的背景擦除，再点「应用并重新生成」。</p>
+        <div class="mask-stage" id="maskStage">
+          <canvas id="maskCanvas"></canvas>
+          <div class="mask-loading" id="maskLoading" hidden>正在生成蒙版…</div>
+        </div>
+        <div class="mask-legend">
+          <span><i class="lg-keep"></i>保留 / 新增（涂回主体）</span>
+          <span><i class="lg-del"></i>删除 / 擦除（涂掉背景）</span>
+        </div>
+        <div class="segmented two" id="maskToolSeg" style="margin-top:10px">
+          <button data-tool="keep" class="on">保留 / 新增</button>
+          <button data-tool="erase">删除 / 擦除</button>
+        </div>
+        <div class="field" style="margin-top:10px;margin-bottom:0">
+          <label>笔刷大小<span class="val" id="maskBrushVal">26</span></label>
+          <input type="range" id="maskBrush" min="6" max="120" step="2" value="26">
+        </div>
+        <div class="row">
+          <button id="maskUndoBtn" class="btn ghost">撤销</button>
+          <button id="maskResetBtn" class="btn ghost">重置为 AI</button>
+        </div>
+        <div class="row">
+          <button id="maskApplyBtn" class="btn primary">应用并重新生成</button>
+        </div>
+        <p class="hint" id="maskStatus" style="margin-bottom:0"></p>
       </section>
 
       <section class="card">
@@ -184,6 +213,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script type="module" src="./js/app.js?v=28"></script>
+<script type="module" src="./js/app.js?v=29"></script>
 </body>
 </html>

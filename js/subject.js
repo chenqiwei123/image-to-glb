@@ -74,46 +74,45 @@ function toDataURL(source, maxSide = 1024) {
   return cv.toDataURL('image/jpeg', 0.94);
 }
 
-/** 只保留最大的连通域 */
-function largestComponent(bin, w, h) {
-  const seen = new Uint8Array(w * h);
-  const stack = new Int32Array(w * h);
-  let bestStart = -1;
-  let bestSize = 0;
-  for (let i = 0; i < bin.length; i++) {
-    if (!bin[i] || seen[i]) continue;
+/**
+ * 保留所有足够大的连通域。
+ * 建筑类图片里主楼、两侧配楼、游廊、喷泉可能在蒙版中彼此断开，
+ * 只留最大块会把配楼 / 游廊 / 喷泉整段删掉；这里按
+ * “相对最大块的面积比例 + 绝对像素下限”保留所有真实部件，只滤掉零星噪点。
+ */
+function keepComponents(bin, w, h, minRatio = 0.015, minAbs = 32) {
+  const n = w * h;
+  const label = new Int32Array(n);
+  const sizes = [];
+  const stack = new Int32Array(n);
+  let id = 0;
+  let largest = 0;
+  for (let i = 0; i < n; i++) {
+    if (!bin[i] || label[i]) continue;
+    id++;
     let sp = 0;
     stack[sp++] = i;
-    seen[i] = 1;
+    label[i] = id;
     let size = 0;
     while (sp) {
       const p = stack[--sp];
       size++;
       const x = p % w;
       const y = (p - x) / w;
-      if (x > 0 && bin[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[sp++] = p - 1; }
-      if (x < w - 1 && bin[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[sp++] = p + 1; }
-      if (y > 0 && bin[p - w] && !seen[p - w]) { seen[p - w] = 1; stack[sp++] = p - w; }
-      if (y < h - 1 && bin[p + w] && !seen[p + w]) { seen[p + w] = 1; stack[sp++] = p + w; }
+      if (x > 0 && bin[p - 1] && !label[p - 1]) { label[p - 1] = id; stack[sp++] = p - 1; }
+      if (x < w - 1 && bin[p + 1] && !label[p + 1]) { label[p + 1] = id; stack[sp++] = p + 1; }
+      if (y > 0 && bin[p - w] && !label[p - w]) { label[p - w] = id; stack[sp++] = p - w; }
+      if (y < h - 1 && bin[p + w] && !label[p + w]) { label[p + w] = id; stack[sp++] = p + w; }
     }
-    if (size > bestSize) { bestSize = size; bestStart = i; }
+    sizes.push(size);
+    if (size > largest) largest = size;
   }
-  const out = new Uint8Array(w * h);
-  if (bestStart < 0) return out;
-
-  const mark = new Uint8Array(w * h);
-  let sp = 0;
-  stack[sp++] = bestStart;
-  mark[bestStart] = 1;
-  while (sp) {
-    const p = stack[--sp];
-    out[p] = 1;
-    const x = p % w;
-    const y = (p - x) / w;
-    if (x > 0 && bin[p - 1] && !mark[p - 1]) { mark[p - 1] = 1; stack[sp++] = p - 1; }
-    if (x < w - 1 && bin[p + 1] && !mark[p + 1]) { mark[p + 1] = 1; stack[sp++] = p + 1; }
-    if (y > 0 && bin[p - w] && !mark[p - w]) { mark[p - w] = 1; stack[sp++] = p - w; }
-    if (y < h - 1 && bin[p + w] && !mark[p + w]) { mark[p + w] = 1; stack[sp++] = p + w; }
+  const out = new Uint8Array(n);
+  if (!id) return out;
+  const cutoff = Math.max(minAbs, largest * minRatio);
+  for (let i = 0; i < n; i++) {
+    const lab = label[i];
+    if (lab && sizes[lab - 1] >= cutoff) out[i] = 1;
   }
   return out;
 }
@@ -213,14 +212,15 @@ function erode(bin, w, h) {
   return out;
 }
 
-/** 蒙版后处理：二值化 → 最大连通域 → 补洞 → 腐蚀 → 羽化 */
+/** 蒙版后处理：二值化 → 保留所有大部件 → 补洞 → 轻腐蚀 → 羽化 */
 function refineMask(prob, w, h) {
   const bin = new Uint8Array(w * h);
-  for (let i = 0; i < bin.length; i++) bin[i] = prob[i] > 0.45 ? 1 : 0;
-  let solid = largestComponent(bin, w, h);
+  // 阈值略降，保住白柱 / 浅色檐口与天空交界的低对比边缘
+  for (let i = 0; i < bin.length; i++) bin[i] = prob[i] > 0.4 ? 1 : 0;
+  let solid = keepComponents(bin, w, h);
   solid = fillHoles(solid, w, h);
-  const inset = Math.max(1, Math.round(Math.max(w, h) / 450));
-  for (let k = 0; k < inset; k++) solid = erode(solid, w, h);
+  // 只收 1px 去掉边缘背景毛边；腐蚀过多会削掉檐口、栏杆、立柱等细结构
+  solid = erode(solid, w, h);
 
   const alpha = new Float32Array(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = solid[i];
@@ -268,7 +268,7 @@ export function maskFromDepth(depth, bias = 0) {
   thr = Math.min(0.98, Math.max(0.02, thr + bias));
   const bin = new Uint8Array(w * h);
   for (let i = 0; i < bin.length; i++) bin[i] = values[i] > thr ? 1 : 0;
-  const solid = fillHoles(largestComponent(bin, w, h), w, h);
+  const solid = fillHoles(keepComponents(bin, w, h), w, h);
   const alpha = new Float32Array(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = solid[i];
   return { data: boxBlur(alpha, w, h, Math.max(1, Math.round(Math.max(w, h) / 300))), width: w, height: h };

@@ -540,6 +540,62 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.error { border-color: #7a3a3a; color: #ffc9c9; }
 
+/* ---------- mask editor ---------- */
+.mask-stage {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background:
+    repeating-conic-gradient(#11161f 0% 25%, #0c1118 0% 50%) 0 0 / 18px 18px;
+  display: grid;
+  place-items: center;
+}
+
+#maskCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mask-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 11, 16, .72);
+  color: #cfe0ff;
+  font-size: 12px;
+  letter-spacing: .3px;
+  text-align: center;
+  padding: 12px;
+}
+
+.mask-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 9px;
+  font-size: 10.5px;
+  color: var(--muted-2);
+}
+
+.mask-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.mask-legend .lg-keep { background: #3a4a63; border: 1px solid #5a7299; }
+.mask-legend .lg-del { background: rgba(255, 74, 74, .55); border: 1px solid #ff6a6a; }
+
 @media (max-width: 860px) {
   #app { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr; }
   #panel { border-right: 0; border-bottom: 1px solid var(--line-soft); }

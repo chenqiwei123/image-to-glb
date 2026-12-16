@@ -11,7 +11,8 @@ import {
   buildSubjectGroup,
 } from './relief-core.js?v=28';
 import { estimateDepth } from './depth-ai.js';
-import { segmentSubject, maskFromDepth, makeMaskSampler } from './subject.js';
+import { segmentSubject, maskFromDepth, makeMaskSampler } from './subject.js?v=29';
+import { MaskEditor } from './mask-editor.js?v=1';
 import { detectHall, cropFacade, buildArchGroup } from './arch-core.js?v=28';
 
 /* ---------------- state ---------------- */
@@ -33,6 +34,7 @@ const state = {
   pixels: null,
   depthMap: null,
   mask: null,
+  aiMask: null,
   det: null,
   facadeCanvas: null,
   group: null,
@@ -73,6 +75,26 @@ const els = {
 };
 
 const viewer = new Viewer(els.host);
+
+/* ---------------- 蒙版编辑器（主体 3D 手动修正） ---------------- */
+const maskEditor = new MaskEditor({
+  card: $('maskCard'),
+  canvas: $('maskCanvas'),
+  stage: $('maskStage'),
+  toolSeg: $('maskToolSeg'),
+  brush: $('maskBrush'),
+  brushVal: $('maskBrushVal'),
+  undoBtn: $('maskUndoBtn'),
+  resetBtn: $('maskResetBtn'),
+  applyBtn: $('maskApplyBtn'),
+  statusEl: $('maskStatus'),
+  loadingEl: $('maskLoading'),
+});
+maskEditor.onApply = (mask) => {
+  state.mask = mask;
+  toast('蒙版已应用，正在重新生成…');
+  rebuild(false);
+};
 
 /* ---------------- helpers ---------------- */
 let toastTimer = null;
@@ -370,8 +392,10 @@ async function rebuild(resetCache = false) {
   if (resetCache) {
     state.depthMap = null;
     state.mask = null;
+    state.aiMask = null;
     state.det = null;
     state.facadeCanvas = null;
+    maskEditor.reset();
   }
 
   const wantsSubject = params.mode === 'subject';
@@ -401,20 +425,29 @@ async function rebuild(resetCache = false) {
   }
 
   if (needMask) {
+    maskEditor.setVisible(true);
+    maskEditor.setLoading(true, 'AI 正在识别主体，首次需下载抠图模型…');
     setBusy(true, '加载抠图模型…');
     try {
       const mask = await segmentSubject(state.img, (msg) => setBusy(true, msg));
       if (token !== buildToken) return;
       state.mask = mask;
+      state.aiMask = mask;
+      maskEditor.setMask(state.img, mask);
+      maskEditor.setVisible(params.mode === 'subject');
     } catch (err) {
       if (token !== buildToken) return;
       // 抠图模型不可用时，用深度图分前后景兜底
       if (state.depthMap) {
         state.mask = maskFromDepth(state.depthMap);
-        toast('抠图模型不可用（' + (err.message || '网络受限') + '），已按深度分层抽主体', 'error');
+        state.aiMask = state.mask;
+        maskEditor.setMask(state.img, state.mask);
+        maskEditor.setVisible(params.mode === 'subject');
+        toast('抠图模型不可用（' + (err.message || '网络受限') + '），已按深度分层抽主体，可手动修蒙版', 'error');
       } else {
         params.mode = 'relief';
         syncModeUI();
+        maskEditor.setLoading(false);
         setBusy(false);
         toast('主体抽离不可用，已切回浮雕板模式', 'error');
         return;
@@ -770,6 +803,9 @@ function syncModeUI() {
   const archBox = $('archBox');
   if (archBox) archBox.hidden = params.mode !== 'arch';
 
+  // 蒙版编辑器只在主体 3D 模式显示（蒙版未生成时显示加载态）
+  maskEditor.setVisible(params.mode === 'subject');
+
   const lbl = $('thicknessLabel');
   if (lbl && lbl.firstChild) {
     lbl.firstChild.nodeValue = params.mode === 'subject' ? '背面弧度' : '底板厚度';
@@ -903,5 +939,5 @@ if (bootImg) {
   loadDemo().catch(() => {});
 }
 
-// 调试入口：控制台可访问 __debug.viewer / __debug.state
-window.__debug = { viewer, state, params };
+// 调试入口：控制台可访问 __debug.viewer / __debug.state / __debug.maskEditor
+window.__debug = { viewer, state, params, maskEditor };

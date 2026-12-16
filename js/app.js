@@ -14,12 +14,13 @@ import { estimateDepth } from './depth-ai.js';
 import { segmentSubject, maskFromDepth, makeMaskSampler } from './subject.js?v=29';
 import { MaskEditor } from './mask-editor.js?v=1';
 import { RoiEditor } from './roi-editor.js?v=1';
-import { detectHall, cropFacade, buildArchGroup } from './arch-core.js?v=32';
+import { detectHall, cropFacade, buildArchGroup } from './arch-core.js?v=34';
 
 /* ---------------- state ---------------- */
 const params = {
   ...DEFAULTS,
   mode: 'arch',
+  archType: 'auto',
   archRoof: 0.2,
   archEave: 0.06,
   archDepth: 0.55,
@@ -108,20 +109,87 @@ const roiEditor = new RoiEditor({
   statusEl: $('roiStatus'),
   loadingEl: $('roiLoading'),
 });
+/* 主体类型预设：切换形制时把进深 / 屋顶 / 出檐等滑块同步到该类建筑的合理比例 */
+const ARCH_TYPE_PRESETS = {
+  hall: { archDepth: 0.55, archRoof: 0.2, archEave: 0.06, archFlare: 0.028, archRelief: 0.014 },
+  pavilion: { archDepth: 0.95, archRoof: 0.26, archEave: 0.075, archFlare: 0.04, archRelief: 0.01 },
+  corridor: { archDepth: 0.2, archRoof: 0.12, archEave: 0.05, archFlare: 0.02, archRelief: 0.008 },
+};
+const ARCH_TYPE_NAME = { hall: '楼阁', pavilion: '攒尖亭', corridor: '游廊' };
+function inferArchKind(roi) {
+  if (!roi) return 'hall';
+  const r = roi.w / Math.max(1, roi.h);
+  if (r >= 1.7) return 'corridor'; // 长条 → 游廊
+  if (r >= 0.72 && r <= 1.45) return 'pavilion'; // 近方形 → 攒尖亭
+  return 'hall';
+}
+function applyArchPreset(kind) {
+  const preset = ARCH_TYPE_PRESETS[kind] || ARCH_TYPE_PRESETS.hall;
+  for (const [key, val] of Object.entries(preset)) {
+    params[key] = val;
+    const input = $(key);
+    const def = SLIDERS[key];
+    if (input) {
+      input.value = val;
+      paintRange(input);
+    }
+    const label = def ? $(def.label) : null;
+    if (label) label.textContent = Number(val).toFixed(def.digits);
+  }
+}
+
 roiEditor.onApply = (roi) => {
   state.archRoi = roi;
   state.det = null;
   state.facadeCanvas = null;
-  toast('已按框选主体重新推断侧 / 背 / 顶…');
+  const kind = params.archType === 'auto' ? inferArchKind(roi) : params.archType;
+  state.archKind = kind;
+  applyArchPreset(kind);
+  roiEditor.setStatus(`已选主体 ${roi.w}×${roi.h}，按「${ARCH_TYPE_NAME[kind]}」推断侧 / 背 / 顶…`);
+  toast(`已按${ARCH_TYPE_NAME[kind]}形制重新推断…`);
   rebuild(false);
 };
 roiEditor.onAuto = () => {
   state.archRoi = null;
   state.det = null;
   state.facadeCanvas = null;
+  state.archKind = 'hall';
+  params.archType = 'auto';
+  syncRoiTypeSeg();
+  applyArchPreset('hall');
   toast('已恢复自动识别主楼');
   rebuild(false);
 };
+
+/* 主体类型分段控件（自动 / 楼阁 / 攒尖亭 / 游廊） */
+const roiTypeSeg = $('roiTypeSeg');
+function syncRoiTypeSeg() {
+  if (!roiTypeSeg) return;
+  [...roiTypeSeg.children].forEach((b) => b.classList.toggle('on', b.dataset.type === params.archType));
+}
+if (roiTypeSeg) {
+  roiTypeSeg.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const type = btn.dataset.type;
+    if (type === params.archType) return;
+    params.archType = type;
+    syncRoiTypeSeg();
+    if (type === 'auto') {
+      const kind = state.archRoi ? inferArchKind(state.archRoi) : 'hall';
+      state.archKind = kind;
+      applyArchPreset(kind);
+    } else {
+      state.archKind = type;
+      applyArchPreset(type);
+    }
+    state.det = null;
+    state.facadeCanvas = null;
+    toast(type === 'auto' ? '已切换为按框形自动判断主体类型' : `已指定为「${ARCH_TYPE_NAME[type]}」，参数按形制调整`);
+    rebuild(false);
+  });
+}
+syncRoiTypeSeg();
 
 /* ---------------- helpers ---------------- */
 let toastTimer = null;
@@ -385,9 +453,15 @@ function detToRoi(d) {
 }
 
 function buildArchModel(p, sourceOverride) {
+  // 主体类型：有框选时按“手动指定 / 框形自动推断”，无框选（全图主楼）固定为楼阁
+  const kind = state.archRoi
+    ? (params.archType === 'auto' ? inferArchKind(state.archRoi) : params.archType)
+    : 'hall';
+  state.archKind = kind;
+
   // 手动框选：只在用户框定的主体范围内检测屋顶 / 墙身；否则全图自动检测最高屋顶
   if (!state.det) {
-    state.det = detectHall(state.pixels, state.pixelW, state.pixelH, state.archRoi);
+    state.det = detectHall(state.pixels, state.pixelW, state.pixelH, state.archRoi, kind);
   }
   const det = state.det;
 
@@ -397,7 +471,7 @@ function buildArchModel(p, sourceOverride) {
   if (roiEditor.img !== state.img) {
     roiEditor.setImage(state.img, state.pixelW, state.pixelH);
   }
-  if (!state.archRoi) {
+  if (!state.archRoi && kind === 'hall') {
     roiEditor.setAutoRect(detToRoi(det));
   }
 
@@ -424,6 +498,7 @@ function buildArchModel(p, sourceOverride) {
     reliefAt,
     aspect,
     params: {
+      archType: kind,
       segments: Math.round(p.segments * 0.85),
       depthRatio: p.archDepth,
       roofH: p.archRoof,
@@ -454,6 +529,10 @@ async function rebuild(resetCache = false) {
     state.det = null;
     state.facadeCanvas = null;
     state.archRoi = null;
+    state.archKind = 'hall';
+    params.archType = 'auto';
+    syncRoiTypeSeg();
+    applyArchPreset('hall');
     maskEditor.reset();
     roiEditor.reset();
   }

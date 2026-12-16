@@ -395,6 +395,242 @@ export function makeColonnadeCanvas(bodyH, depth, palette = null, bays = 3, opts
   return c;
 }
 
+/**
+ * 背立面：与正面（照片）、侧面（山面柱廊）都不同。按中式楼阁 / 西洋楼式建筑
+ * 背面的通行做法推演——高条石台基 + 中央大台阶、中央石券后门、两侧对称拱窗与
+ * 壁柱、上层石栏杆后廊、檐下彩画与顶部女儿墙。参考谐奇趣等西洋楼建筑侧 / 背面
+ * 的真实形制（条石台基、拱券窗、壁柱、斜向大台阶、石栏杆），配色仍从正面贴图取，
+ * 保证四面同源。整体中轴对称，背面 UV 镜像后方向依然正确。
+ */
+export function makeBackCanvas(bodyH, depth, palette = null, bays = 4, opts = {}) {
+  const W0 = 800;
+  const H0 = Math.round((W0 * bodyH) / Math.max(0.001, depth));
+  const sc = Math.min(1, 2200 / H0);
+  const W = Math.round(W0 * sc);
+  const H = Math.round(H0 * sc);
+  const c = canvasOf(W, H);
+  const g = c.getContext('2d');
+  const Y = (v) => H * (1 - v);
+
+  const stone = (palette && palette.stone) || '#e8e0d1';
+  const stoneDark = (palette && palette.stoneDark) || '#cdc4b2';
+  const plaster = (palette && palette.plaster) || '#e7b7ac';
+  const plasterDark = (palette && palette.plasterDark) || '#cf9d93';
+  const red = opts.red || '#a83a2c';
+  const redDark = opts.redDark || '#7e2a20';
+
+  // 墙身底（抹灰）
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, plaster);
+  bg.addColorStop(0.72, plaster);
+  bg.addColorStop(1, plasterDark);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+
+  const archWindow = (cx, cy, w, h, inset, glass) => {
+    g.fillStyle = stone;
+    g.beginPath();
+    g.moveTo(cx - w / 2, cy + h / 2);
+    g.lineTo(cx - w / 2, cy - h / 2 + w / 2);
+    g.arc(cx, cy - h / 2 + w / 2, w / 2, Math.PI, 0);
+    g.lineTo(cx + w / 2, cy + h / 2);
+    g.closePath();
+    g.fill();
+    const iw = w - inset * 2;
+    g.fillStyle = glass;
+    g.beginPath();
+    g.moveTo(cx - iw / 2, cy + h / 2 - inset);
+    g.lineTo(cx - iw / 2, cy - h / 2 + w / 2);
+    g.arc(cx, cy - h / 2 + w / 2, iw / 2, Math.PI, 0);
+    g.lineTo(cx + iw / 2, cy + h / 2 - inset);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = 'rgba(90,40,30,.55)';
+    g.lineWidth = Math.max(1, W / 460);
+    g.beginPath();
+    g.moveTo(cx, cy - h / 2 + iw / 2);
+    g.lineTo(cx, cy + h / 2 - inset);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(cx - iw / 2, cy + h * 0.05);
+    g.lineTo(cx + iw / 2, cy + h * 0.05);
+    g.stroke();
+  };
+
+  // 石质壁柱（背面更偏西洋楼石构壁柱）
+  const pilaster = (x, y0, y1, w) => {
+    const lg = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    lg.addColorStop(0, stoneDark);
+    lg.addColorStop(0.35, '#fbf6ea');
+    lg.addColorStop(0.7, stone);
+    lg.addColorStop(1, stoneDark);
+    g.fillStyle = lg;
+    g.fillRect(x - w / 2, Y(y1), w, Y(y0) - Y(y1));
+    g.fillStyle = stone;
+    g.fillRect(x - w * 0.85, Y(y1), w * 1.7, H * 0.012);
+    g.fillRect(x - w * 0.8, Y(y0 + 0.012), w * 1.6, H * 0.012);
+  };
+
+  const margin = W * 0.045;
+
+  // 1) 高石砌台基（0 → 0.14），条石分层 + 错缝
+  g.fillStyle = stone;
+  g.fillRect(0, Y(0.14), W, H - Y(0.14));
+  g.strokeStyle = 'rgba(120,108,90,.35)';
+  g.lineWidth = Math.max(1, W / 500);
+  for (let v = 0.02; v < 0.14; v += 0.024) {
+    g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(W, Y(v)); g.stroke();
+  }
+  for (let row = 0; row < 5; row++) {
+    const v0 = 0.004 + row * 0.024;
+    const off = row % 2 ? W * 0.05 : 0;
+    for (let x = off; x < W; x += W * 0.1) {
+      g.beginPath(); g.moveTo(x, Y(v0)); g.lineTo(x, Y(v0 + 0.024)); g.stroke();
+    }
+  }
+  // 台基压顶石
+  g.fillStyle = stoneDark;
+  g.fillRect(0, Y(0.155), W, Y(0.14) - Y(0.155));
+  g.fillStyle = 'rgba(255,255,255,.4)';
+  g.fillRect(0, Y(0.155), W, H * 0.006);
+
+  // 2) 中央大台阶（正立面投影：居中梯形踏步 + 两侧斜栏板）
+  const stairW = W * 0.26, stairTopW = W * 0.17;
+  const stairBot = Y(0.0), stairTop = Y(0.14);
+  g.fillStyle = stoneDark;
+  g.beginPath();
+  g.moveTo(W / 2 - stairW / 2, stairBot);
+  g.lineTo(W / 2 + stairW / 2, stairBot);
+  g.lineTo(W / 2 + stairTopW / 2, stairTop);
+  g.lineTo(W / 2 - stairTopW / 2, stairTop);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = 'rgba(110,98,80,.5)';
+  g.lineWidth = Math.max(1, W / 420);
+  const steps = 8;
+  for (let k = 1; k < steps; k++) {
+    const t = k / steps;
+    const y = stairBot + (stairTop - stairBot) * t;
+    const half = (stairW / 2) * (1 - t) + (stairTopW / 2) * t;
+    g.beginPath(); g.moveTo(W / 2 - half, y); g.lineTo(W / 2 + half, y); g.stroke();
+  }
+  // 斜栏板
+  g.strokeStyle = stone;
+  g.lineWidth = W * 0.012;
+  g.beginPath(); g.moveTo(W / 2 - stairW / 2, stairBot); g.lineTo(W / 2 - stairTopW / 2, stairTop); g.stroke();
+  g.beginPath(); g.moveTo(W / 2 + stairW / 2, stairBot); g.lineTo(W / 2 + stairTopW / 2, stairTop); g.stroke();
+
+  // 3) 底层：中央石券后门 + 两侧对称拱窗 + 壁柱（v 0.16 → 0.43）
+  const lowBot = 0.16, lowTop = 0.43;
+  const doorW = W * 0.15, doorH = H * 0.25;
+  const doorCy = Y((lowBot + lowTop) / 2 + 0.01);
+  // 后门石券框 + 深色门洞
+  archWindow(W / 2, doorCy, doorW, doorH, W * 0.012, '#3a211b');
+  // 双扇红门
+  const doorInnerW = doorW - W * 0.03;
+  const doorInnerH = doorH - W * 0.03;
+  const doorTop = doorCy - doorInnerH / 2 + doorW / 2 * 0.5;
+  const doorBot = doorCy + doorInnerH / 2 - W * 0.012;
+  g.fillStyle = redDark;
+  g.fillRect(W / 2 - doorInnerW / 2, doorTop, doorInnerW / 2, doorBot - doorTop);
+  g.fillRect(W / 2, doorTop, doorInnerW / 2, doorBot - doorTop);
+  g.fillStyle = red;
+  g.fillRect(W / 2 - doorInnerW / 2 + W * 0.004, doorTop + H * 0.006, doorInnerW / 2 - W * 0.008, doorBot - doorTop - H * 0.012);
+  g.fillRect(W / 2 + W * 0.004, doorTop + H * 0.006, doorInnerW / 2 - W * 0.008, doorBot - doorTop - H * 0.012);
+  g.strokeStyle = 'rgba(40,15,10,.7)';
+  g.lineWidth = Math.max(1, W / 500);
+  g.beginPath(); g.moveTo(W / 2, doorTop); g.lineTo(W / 2, doorBot); g.stroke();
+  // 门钉
+  g.fillStyle = '#d8b24a';
+  for (const sx of [-1, 1]) {
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 2; c++) {
+        const dx = W / 2 + sx * (doorInnerW * 0.16 + c * doorInnerW * 0.2);
+        const dy = doorTop + (doorBot - doorTop) * (0.18 + r * 0.21);
+        g.beginPath(); g.arc(dx, dy, W * 0.004, 0, Math.PI * 2); g.fill();
+      }
+    }
+  }
+  // 两侧拱窗（对称）
+  const sideN = Math.max(1, Math.floor(bays / 2));
+  const doorHalf = doorW / 2 + W * 0.03;
+  const winZoneL = margin, winZoneR = W / 2 - doorHalf;
+  const winZoneW = winZoneR - winZoneL;
+  for (let i = 0; i < sideN; i++) {
+    const cxL = winZoneL + winZoneW * (i + 0.5) / sideN;
+    const cxR = W - cxL;
+    const ww = Math.min(W * 0.1, winZoneW / sideN * 0.62);
+    archWindow(cxL, Y(0.295), ww, H * 0.2, W * 0.01, '#4b2b25');
+    archWindow(cxR, Y(0.295), ww, H * 0.2, W * 0.01, '#4b2b25');
+  }
+  // 底层壁柱（含门两侧）
+  const pilXs = [margin * 0.5, W / 2 - doorHalf - W * 0.012, W / 2 + doorHalf + W * 0.012, W - margin * 0.5];
+  for (let i = 1; i < sideN; i++) {
+    const xL = winZoneL + winZoneW * i / sideN;
+    pilXs.push(xL, W - xL);
+  }
+  pilXs.sort((a, b) => a - b);
+  for (const x of pilXs) pilaster(x, lowBot, lowTop, W * 0.028);
+
+  // 4) 腰线 + 彩画带（v 0.43 → 0.48）
+  g.fillStyle = stone;
+  g.fillRect(0, Y(0.455), W, Y(0.43) - Y(0.455));
+  const bands = ['#2f5d8a', '#3a7d5c', '#a83a2c', '#d8b24a'];
+  const bTop = 0.455, bBot = 0.485, bh = (bBot - bTop) / bands.length;
+  bands.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, Y(bTop + bh * (i + 1)), W, H * bh); });
+  g.fillStyle = 'rgba(90,80,70,.25)';
+  g.fillRect(0, Y(0.485), W, H * 0.006);
+
+  // 5) 上层：通长石栏杆后廊 + 对称拱窗 + 壁柱（v 0.485 → 0.80）
+  const upBot = 0.5, upTop = 0.8;
+  // 后廊栏杆（v 0.50 → 0.565）
+  g.fillStyle = stone;
+  g.fillRect(margin * 0.5, Y(0.565), W - margin, H * 0.02);
+  const balN = 30;
+  for (let i = 0; i <= balN; i++) {
+    const x = margin * 0.5 + (W - margin) * i / balN;
+    g.fillRect(x - W * 0.005, Y(0.565), W * 0.01, Y(0.5) - Y(0.565));
+  }
+  g.fillStyle = '#f2ebdc';
+  g.fillRect(margin * 0.5, Y(0.5), W - margin, H * 0.012);
+  // 上层拱窗（bays 个，均匀对称）
+  const upBayW = (W - margin * 2) / bays;
+  for (let i = 0; i < bays; i++) {
+    const cx = margin + upBayW * (i + 0.5);
+    archWindow(cx, Y(0.685), upBayW * 0.6, H * 0.2, W * 0.01, '#5a3229');
+  }
+  for (let i = 0; i <= bays; i++) {
+    const x = margin + upBayW * i;
+    pilaster(x, upBot + 0.02, upTop, W * 0.026);
+  }
+
+  // 6) 上层檐部彩画 + 石檐口（v 0.80 → 0.86）
+  const bands2 = ['#2f5d8a', '#3a7d5c', '#a83a2c', '#d8b24a'];
+  const tTop = 0.8, tBot = 0.835, bh2 = (tBot - tTop) / bands2.length;
+  bands2.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, Y(tTop + bh2 * (i + 1)), W, H * bh2); });
+  g.fillStyle = stone;
+  g.fillRect(0, Y(0.865), W, Y(0.835) - Y(0.865));
+  g.fillStyle = 'rgba(90,80,70,.25)';
+  g.fillRect(0, Y(0.865), W, H * 0.006);
+
+  // 7) 顶部女儿墙栏杆（v 0.865 → 0.97）
+  g.fillStyle = stoneDark;
+  g.fillRect(0, Y(0.9), W, Y(0.865) - Y(0.9));
+  const parN = 26;
+  for (let i = 0; i <= parN; i++) {
+    const x = margin * 0.4 + (W - margin * 0.8) * i / parN;
+    g.fillStyle = stone;
+    g.fillRect(x - W * 0.006, Y(0.9), W * 0.012, Y(0.965) - Y(0.9));
+  }
+  g.fillStyle = '#f2ebdc';
+  g.fillRect(margin * 0.3, Y(0.965), W - margin * 0.6, H * 0.014);
+  g.fillStyle = stone;
+  g.fillRect(0, Y(1), W, Y(0.965) - Y(1));
+
+  noise(g, W, H, 0.03);
+  return c;
+}
+
 /* ---------------- 立面检测 ---------------- */
 
 /**
@@ -1017,6 +1253,139 @@ function buildCorridorRoof(o) {
 }
 
 /**
+ * 场景 / 局部扩展模式（scene）：
+ * 正面完整保留用户框选的画面（整幅院落 / 多栋建筑 / 局部构件），不做主楼裁剪、
+ * 不做喷泉修补，也不强套单一庑殿 / 攒尖 / 长廊屋顶——只把画面沿进深挤出一个有
+ * 厚度的“场景体块”，底部薄石基座、顶部薄压顶收口；侧面用程序化楼阁侧立面，背面
+ * 用 makeBackCanvas 风格化背立面（非正面镜像）。实现“以图片元素为基础，向侧 / 背
+ * 合理扩展”，避免框整图 / 局部时被强行加上不属于它的屋顶与边缘。
+ */
+function buildSceneGroup({ facadeCanvas, reliefAt, aspect, params = {} }) {
+  const P = { ...DEFAULT_ARCH, ...(params || {}) };
+  const W = 2;
+  const bodyH = clamp(aspect, 0.25, 1.8) * W;
+  const D = clamp(P.depthRatio ?? 0.32, 0.12, 0.8) * W;
+  const halfW = W / 2, halfD = D / 2;
+  const plinthH = P.plinthH * 0.5 * W;
+  const plinthOut = P.plinthOut * 0.5 * W;
+  const yTop = plinthH + bodyH;
+
+  const group = new THREE.Group();
+  group.name = 'SceneBlock';
+
+  const stoneTex = texFromCanvas(makeStoneCanvas(), 1, 1);
+  const matStone = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.86, metalness: 0 });
+  const matFacade = new THREE.MeshStandardMaterial({ map: texFromCanvas(facadeCanvas), roughness: 0.85, metalness: 0 });
+  matFacade.map.wrapS = matFacade.map.wrapT = THREE.ClampToEdgeWrapping;
+
+  const palette = paletteOf(facadeCanvas);
+  const sideBays = clamp(Math.round(D / (W / 6.2)), 2, 6);
+  const sideCanvas = makeSideCanvas(bodyH, D, 0.635, palette, sideBays);
+  const backCanvas = makeBackCanvas(bodyH, D, palette, sideBays, { kind: 'scene' });
+  const matSide = new THREE.MeshStandardMaterial({ map: texFromCanvas(sideCanvas), roughness: 0.82, metalness: 0 });
+  const matBack = new THREE.MeshStandardMaterial({ map: texFromCanvas(backCanvas), roughness: 0.82, metalness: 0 });
+  [matSide, matBack].forEach((m) => { m.map.wrapS = m.map.wrapT = THREE.ClampToEdgeWrapping; });
+
+  // 薄石基座（克制，不做夸张外挑）
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(W + plinthOut * 2, plinthH, D + plinthOut * 2),
+    matStone
+  );
+  plinth.position.set(0, plinthH / 2, 0);
+  plinth.name = 'scene_plinth';
+  plinth.material.map.repeat.set(3, 0.4);
+  group.add(plinth);
+
+  // 正 / 背墙体：正面照片 + 轻微浮雕；背面程序化背立面（UV 镜像，方向正确）
+  const nx = Math.max(40, Math.round((params.segments || 180) * 0.85));
+  const ny = Math.max(20, Math.round((nx * bodyH) / W));
+  const amp = (P.reliefAmp ?? 0.006) * W;
+  const frontPos = [], frontUv = [], frontIdx = [];
+  const backPos = [], backUv = [], backIdx = [];
+  for (let j = 0; j <= ny; j++) {
+    const v = j / ny;
+    for (let i = 0; i <= nx; i++) {
+      const u = i / nx;
+      const x = -halfW + u * W;
+      const y = plinthH + v * bodyH;
+      const r = clamp(reliefAt ? reliefAt(u, v) : 0.5, 0, 1);
+      frontPos.push(x, y, halfD + amp * r);
+      frontUv.push(u, v);
+      backPos.push(x, y, -halfD - amp * r);
+      backUv.push(u, v);
+    }
+  }
+  const rowLen = nx + 1;
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const a = j * rowLen + i, b = a + 1, c = a + rowLen, e = c + 1;
+      frontIdx.push(a, b, e, a, e, c);
+      backIdx.push(a, e, b, a, c, e);
+    }
+  }
+  const gFront = new THREE.BufferGeometry();
+  gFront.setAttribute('position', new THREE.Float32BufferAttribute(frontPos, 3));
+  gFront.setAttribute('uv', new THREE.Float32BufferAttribute(frontUv, 2));
+  gFront.setIndex(frontIdx);
+  gFront.computeVertexNormals();
+  const front = new THREE.Mesh(gFront, matFacade);
+  front.name = 'scene_front';
+  group.add(front);
+
+  const gBack = new THREE.BufferGeometry();
+  gBack.setAttribute('position', new THREE.Float32BufferAttribute(backPos, 3));
+  const backUvMirror = [];
+  for (let k = 0; k < backUv.length; k += 2) backUvMirror.push(1 - backUv[k], backUv[k + 1]);
+  gBack.setAttribute('uv', new THREE.Float32BufferAttribute(backUvMirror, 2));
+  gBack.setIndex(backIdx);
+  gBack.computeVertexNormals();
+  const back = new THREE.Mesh(gBack, matBack);
+  back.name = 'scene_back';
+  group.add(back);
+
+  // 侧墙（程序化楼阁侧立面）
+  for (const s of [-1, 1]) {
+    const g = new THREE.PlaneGeometry(D, bodyH, 1, 1);
+    const m = new THREE.Mesh(g, matSide);
+    m.position.set(s * halfW, plinthH + bodyH / 2, 0);
+    m.rotation.y = (s > 0 ? 1 : -1) * Math.PI / 2;
+    m.name = s > 0 ? 'scene_wall_right' : 'scene_wall_left';
+    group.add(m);
+  }
+
+  // 顶部薄压顶收口（石色，不做屋顶、不加脊饰）：盖板 + 一圈矮檐口竖带
+  const cap = new THREE.Mesh(new THREE.PlaneGeometry(W, D), matStone.clone());
+  cap.material.map = stoneTex.clone();
+  cap.material.map.repeat.set(4, 2.6);
+  cap.material.map.needsUpdate = true;
+  cap.rotation.x = -Math.PI / 2;
+  cap.position.set(0, yTop - 0.001, 0);
+  cap.name = 'scene_cap';
+  group.add(cap);
+  const capH = 0.02 * W;
+  const capFascia = new THREE.Mesh(fasciaGeometry(halfW, halfD, 0.01 * W, yTop, capH), matStone);
+  capFascia.name = 'scene_fascia';
+  group.add(capFascia);
+
+  let verts = 0, tris = 0;
+  group.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    verts += o.geometry.attributes.position.count;
+    tris += countTris(o.geometry);
+  });
+  group.userData = {
+    vertices: verts,
+    triangles: Math.round(tris),
+    width: W,
+    height: yTop + capH,
+    depth: D,
+    arch: { bodyH, depth: D, roofH: 0, eave: 0.01 * W, plinthH },
+    scene: true,
+  };
+  return group;
+}
+
+/**
  * 用主立面贴图 + 建筑比例生成一栋完整的三维建筑
  */
 const ARCH_TYPE_DEFAULTS = {
@@ -1029,6 +1398,10 @@ const ARCH_TYPE_DEFAULTS = {
 
 export function buildArchGroup({ facadeCanvas, reliefAt, aspect, params = {} }) {
   const type = params.archType || 'hall';
+  // 场景 / 局部扩展：完整保留框选画面，走独立的“场景体块”建模（不强套屋顶）
+  if (type === 'scene') {
+    return buildSceneGroup({ facadeCanvas, reliefAt, aspect, params });
+  }
   const P = { ...DEFAULT_ARCH, ...(ARCH_TYPE_DEFAULTS[type] || {}), ...params };
   const W = 2;
   const bodyH = clamp(aspect, 0.25, 1.6) * W;
@@ -1069,6 +1442,14 @@ export function buildArchGroup({ facadeCanvas, reliefAt, aspect, params = {} }) 
     : makeColonnadeCanvas(bodyH, D, palette, sideBays, { kind: type });
   const matSide = new THREE.MeshStandardMaterial({ map: texFromCanvas(sideCanvas), roughness: 0.82, metalness: 0 });
   matSide.map.wrapS = matSide.map.wrapT = THREE.ClampToEdgeWrapping;
+
+  // 背面：不再镜像正面照片，而是按形制程序化生成的背立面（楼阁=后门/台阶/对称拱窗；
+  // 亭 / 廊=通透柱廊），与正面同源配色但布局不同，符合“背面不是正面复制”的建筑逻辑。
+  const backCanvas = type === 'hall'
+    ? makeBackCanvas(bodyH, D, palette, sideBays, { kind: 'hall' })
+    : makeColonnadeCanvas(bodyH, D, palette, sideBays, { kind: type, back: true });
+  const matBack = new THREE.MeshStandardMaterial({ map: texFromCanvas(backCanvas), roughness: 0.82, metalness: 0 });
+  matBack.map.wrapS = matBack.map.wrapT = THREE.ClampToEdgeWrapping;
 
   /* --- 台基 --- */
   const plinth = new THREE.Mesh(
@@ -1125,7 +1506,7 @@ export function buildArchGroup({ facadeCanvas, reliefAt, aspect, params = {} }) 
   for (let k = 0; k < backUv.length; k += 2) backUvMirror.push(1 - backUv[k], backUv[k + 1]);
   gBack.setAttribute('uv', new THREE.Float32BufferAttribute(backUvMirror, 2));
   gBack.computeVertexNormals();
-  const back = new THREE.Mesh(gBack, matFacade);
+  const back = new THREE.Mesh(gBack, matBack);
   back.name = 'facade_back';
   group.add(back);
 

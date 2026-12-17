@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 15 16 5l12 10' fill='none' stroke='%23c8402f' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M7 16h18v11H7z' fill='%23e8e0d1'/%3E%3Cpath d='M7 16h18v4H7z' fill='%232f3f63'/%3E%3C/svg%3E"><title>图片转 GLB · 建筑推断 / 主体 3D / 浮雕板</title>
-<link rel="stylesheet" href="./css/style.css?v=30">
+<link rel="stylesheet" href="./css/style.css?v=31">
 <script type="importmap">
 {
   "imports": {
@@ -85,6 +85,88 @@
           <button data-value="ai" class="on">AI 深度</button>
         </div>
         <p class="hint warn" id="sourceHint">由 AI 估计远近关系，适合实景照片。首次使用需联网下载约 30MB 模型。</p>
+      </section>
+
+      <section class="card ai3d-card" id="ai3dCard">
+        <h2><span>AI</span>整体生成 · 即梦 Seed3D</h2>
+        <p class="hint">把<b style="color:#7fdcff">整张图作为一个整体</b>交给云端 3D 大模型：主楼 / 亭 / 廊 / 喷泉一次生成成<b>一个连贯 GLB</b>，侧 / 背 / 顶由模型按建筑风格补全，没有逐栋拼装的照片卡片感。复用本机已登录的即梦账号积分（low 规格约 46 积分 / 次）。</p>
+        <div class="ai3d-env" id="ai3dEnv">正在检测本机 AI 桥接…</div>
+
+        <div class="ai3d-spec">
+          <label>质量
+            <select id="ai3dQuality">
+              <option value="low" selected>low · 省积分（约 46）</option>
+              <option value="medium">medium · 均衡</option>
+              <option value="high">high · 高精（报价较高）</option>
+            </select>
+          </label>
+          <label>贴图
+            <select id="ai3dTexture">
+              <option value="standard" selected>standard 标准贴图</option>
+              <option value="detailed">detailed 精细贴图</option>
+              <option value="none">none 白模</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row">
+          <button id="ai3dUseCurrentBtn" class="btn ghost" type="button">用主界面当前图</button>
+          <button id="ai3dPickBtn" class="btn ghost" type="button">选择图片</button>
+          <input id="ai3dFile" type="file" accept="image/*" hidden>
+        </div>
+        <div class="ai3d-preview" id="ai3dPreview" hidden>
+          <img id="ai3dThumb" alt="参考图">
+          <span id="ai3dImgName"></span>
+        </div>
+
+        <div class="row">
+          <button id="ai3dGenBtn" class="btn primary" type="button" disabled>生成整体 GLB</button>
+          <button id="ai3dCancelBtn" class="btn ghost" type="button" hidden>停止刷新</button>
+          <button id="ai3dRefreshBtn" class="btn ghost" type="button" hidden>刷新状态</button>
+        </div>
+
+        <div class="ai3d-progress" id="ai3dProgress" hidden>
+          <div class="ai3d-bar"><i id="ai3dBar"></i></div>
+          <div class="ai3d-stage" id="ai3dStage">准备中…</div>
+          <pre class="ai3d-log" id="ai3dLog"></pre>
+
+          <div class="ai3d-credit" id="ai3dCredit" hidden>
+            <p id="ai3dCreditText"></p>
+            <div class="row">
+              <button id="ai3dConfirmBtn" class="btn primary" type="button">确认消耗并继续</button>
+              <button id="ai3dRejectBtn" class="btn ghost" type="button">取消</button>
+            </div>
+          </div>
+
+          <div class="ai3d-insufficient" id="ai3dInsufficient" hidden>
+            <p id="ai3dInsufficientText"></p>
+            <div class="row">
+              <button id="ai3dRetryBtn" class="btn primary" type="button">我已充值，重试</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ai3d-result" id="ai3dResult" hidden>
+          <p class="ai3d-ok" id="ai3dResultText"></p>
+          <div class="row">
+            <a id="ai3dViewerLink" class="btn primary" target="_blank" rel="noopener">在查看器打开</a>
+            <a id="ai3dDownloadLink" class="btn ghost" download>下载 GLB</a>
+            <button id="ai3dViewsBtn" class="btn ghost" type="button">生成四视图</button>
+            <button id="ai3dPublishBtn" class="btn primary" type="button">四视图 + README + 推送</button>
+          </div>
+          <div class="ai3d-views" id="ai3dViewsWrap" hidden>
+            <img id="ai3dViewsImg" alt="AI 整体生成四视图">
+          </div>
+          <p class="hint" id="ai3dPublishStatus" style="margin-bottom:0"></p>
+        </div>
+
+        <p class="hint ai3d-offline" id="ai3dOffline" hidden>
+          当前是 GitHub Pages 线上静态站，无法调用本机即梦。请在项目目录运行
+          <code>python serve.py</code> 后用 <code>http://127.0.0.1:8123/</code> 打开本页，即可一键生成；
+          线上可查看已发布的
+          <a href="./viewer.html?m=./output/ai/xieqiqu-courtyard-ai.glb" target="_blank" rel="noopener">谐奇趣整体院落模型</a>
+          与 README 效果图。
+        </p>
       </section>
 
       <section class="card" id="roiCard" hidden>
@@ -254,5 +336,6 @@
 <div id="toast" class="toast"></div>
 
 <script type="module" src="./js/app.js?v=40"></script>
+<script type="module" src="./js/ai3d-panel.js?v=5"></script>
 </body>
 </html>

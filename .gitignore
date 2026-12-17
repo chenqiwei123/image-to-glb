@@ -11,3 +11,7 @@ output/ai/*.glb
 output/ai/*.zip
 output/ai/hall-ai-input.png
 output/ai/xieqiqu-hall-crop.png
+
+# 本地服务运行日志，以及 AI 生成任务的中间产物（自检 json / 参考图；正式 GLB 与四视图在 output/ai/ 根目录单独跟踪）
+serve*.log
+output/ai/jobs/

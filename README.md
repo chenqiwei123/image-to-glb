@@ -65,13 +65,21 @@
 
 > 云端模型由即梦（Dreamina）`seed3d_3_0` 生成，GLB 与效果图在 `output/ai/`。大体积 `.glb/.zip` 不进 Git（见 `.gitignore`），效果图 PNG 会随每次提交更新到这里。
 
-**整幅谐奇趣院落 · 一次性整体生成（追求"整体连贯、无拼装感"时首选）**：把整张高清全景（中央重檐主楼 + 左右双亭 + 双廊 + 前景喷泉 + 石板院落）作为**一张参考图**交给 Seed3D 3.0 图生 3D，模型把整组建筑与喷泉推理成**一个连贯的 GLB**——屋顶曲面、柱廊、台基、喷泉铜塑都是统一的真几何与贴图，侧 / 背 / 顶由模型整体补全，中轴对称院落布局完整，没有前端逐栋拼装的照片卡片感、穿插与比例失调。
+**在网页里一键生成（本机服务，推荐）**：双击 `启动预览.cmd`（或 `python serve.py --port 8123`）后打开 `http://127.0.0.1:8123/`，在「02 建模方式 → AI 整体生成 · 即梦 Seed3D」面板：①「用主界面当前图」或「选择图片」载入整幅图；②选质量 / 贴图（low·standard 约 46 积分/次，high·detailed 报价更高）；③点「生成整体 GLB」，面板实时显示 上传 → 建节点 → 报价 → 生成 → 下载；④完成后点「渲染四视图」→「发布到 README」，自动保存四视图、更新下方效果图块并 `git commit & push`，效果图随即出现在本 README。
 
-| 整幅院落整体生成四视图（正 / 侧 / 背 / 俯：一个连贯 GLB，183,084 顶点 / 302,144 三角面） |
+> **前置与双机**：一键生成走本机 `ai3d_bridge.py` 调用豆包内置的即梦 / Dreamina CLI（`dreamina-canvas`），需本机已登录豆包且即梦账号有积分（积分不足时面板提示充值，充值后点「我已充值，重试」即可复用同一节点、不重复上传）。**在线 GitHub Pages 版没有本地桥接，不能调用本机 CLI**，只能查看已发布的模型与效果图。公司 / 家里两台电脑各自 `git pull` 后，都要安装并登录豆包、保持同一即梦账号有积分，即可在任一台一键生成；发布后另一台拉取即见最新效果图与在线查看链接。
+
+<!-- AI3D-BLOCK:xieqiqu-courtyard-ai:start -->
+**谐奇趣整幅院落 · 云端 AI 整体生成**（即梦 Seed3D 3.0 整体生成 · 2026-12-17）
+
+用即梦 Seed3D 3.0 把谐奇趣全景（中央三层重檐主楼、左右黄瓦攒尖亭、左右游廊、海棠形喷泉与石板院落）作为一个整体生成连贯 GLB，侧 / 背 / 顶由模型按清代西洋楼建筑风格与真实物理逻辑补全，没有逐栋拼装的照片卡片感。
+
+| 整体生成四视图（正 / 侧 / 背 / 俯：一个连贯 GLB，183,084 顶点 · 302,144 三角面） |
 | --- |
-| ![谐奇趣整幅院落AI整体生成四视图](output/ai/xieqiqu-courtyard-ai-views.png) |
+| ![谐奇趣整幅院落 · 云端 AI 整体生成四视图](output/ai/xieqiqu-courtyard-ai-views.png) |
 
-> 在线打开 3D：[viewer.html 查看整体院落 GLB](https://chenqiwei123.github.io/image-to-glb/viewer.html?m=./output/ai/xieqiqu-courtyard-ai.glb)（GLB 已随仓库发布，约 34.5MB）；本地路径 `output/ai/xieqiqu-courtyard-ai.glb`，也可用 `render.html?m=./output/ai/xieqiqu-courtyard-ai.glb&name=xieqiqu-courtyard-ai&auto=four` 重新出四视图。本次为 Seed3D `low + standard` 规格（46 积分）；更高清的 `high + detailed` 规格报价约 262 积分，需账号积分充足后再生成。
+> 在线打开 3D：[viewer.html 查看模型](https://chenqiwei123.github.io/image-to-glb/viewer.html?m=./output/ai/xieqiqu-courtyard-ai.glb)；本地路径 `output/ai/xieqiqu-courtyard-ai.glb`。由项目内「AI 整体生成」面板一键调用即梦 Seed3D 3.0 生成（约 46 积分），GLB 随仓库发布以便在线查看 / 双机同步。
+<!-- AI3D-BLOCK:xieqiqu-courtyard-ai:end -->
 
 **另一栋圆明园建筑 · 海晏堂**（同一云端路线，输入为干净正面照；绿琉璃瓦重檐、汉白玉柱、生肖喷泉）：
 
@@ -133,6 +141,8 @@
 
 > 首次在新电脑 `git push` 时，按提示登录一次 GitHub（Git Credential Manager 会记住凭证）；也可以用 Personal Access Token。`output/` 里的效果图 PNG 随仓库同步，所以每台电脑拉下来都能看到最新 README 效果图。
 
+> **「AI 整体生成」面板的双机前提**：它依赖本机豆包内置即梦 CLI 的登录态与积分（不是纯网页能力），公司 / 家里两台电脑都要各自登录同一即梦账号并保持积分；在线 Pages 版只能查看、不能发起生成。详见上方「② 云端大模型图生 3D」的一键生成说明。
+
 > **网络 / 代理 / SSH 自动兜底**：两个 `.bat` 都按「配置代理 → 直连 HTTPS → 绕过全局重写走 SSH」三级自动重试。若本机 git 配了失效代理（例如 `127.0.0.1:65533` 对应的代理软件没开），或全局 `.gitconfig` 里有 `url.insteadOf` 把 SSH 强制改写成 HTTPS，脚本会自动绕过，无需手动改配置。公司电脑已验证：HTTPS 直连被干扰时，SSH（22 端口，`~/.ssh/id_rsa`）可正常推送。想彻底清掉失效代理可执行 `git config --global --unset http.proxy` 和 `git config --global --unset https.proxy`；其它电脑若要走 SSH，需把 `~/.ssh/id_rsa.pub` 加到 GitHub → Settings → SSH and GPG keys。
 
 ---
@@ -153,8 +163,9 @@
 index.html            生成器主页面
 viewer.html          GLB 查看器
 render.html          任意 GLB 的四视图/预览渲染器（出 README 效果图）
-serve.py             本地静态服务（127.0.0.1:8123，禁用缓存）
-启动预览.cmd           一键启动并打开浏览器
+serve.py             本地静态服务（127.0.0.1:8123，禁用缓存）+ /api/ai3d/* 桥接路由
+ai3d_bridge.py       即梦 Seed3D 本地桥接：CLI 调用、任务状态机、下载 GLB、四视图入库、README 块更新与 git 发布
+启动预览.cmd           一键启动并打开浏览器（启动 serve.py，含 AI 桥接）
 同步到最新.bat         公司/家里双机：git pull 并启动
 提交并推送.bat         公司/家里双机：git add/commit/push
 css/style.css         界面样式
@@ -169,6 +180,7 @@ js/courtyard-core.js  院落重建：整幅全景拆成主楼 / 双亭 / 双廊 
 js/viewer.js          three.js 查看器封装（轨道控制、自适应取景、截图、指定视角）
 js/render-page.js     render.html 的渲染逻辑（四视图拼图 + 预览图）
 js/app.js             生成器交互与模式分发
+js/ai3d-panel.js      「AI 整体生成」面板：取图、提交、轮询、积分确认 / 充值重试、四视图、发布 README
 js/viewer-page.js     查看器页面逻辑
 vendor/               three.js r169 + OrbitControls / GLTFExporter / GLTFLoader
 samples/hall.webp     示例图（谐奇趣主楼正面）

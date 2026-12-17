@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 15 16 5l12 10' fill='none' stroke='%23c8402f' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M7 16h18v11H7z' fill='%23e8e0d1'/%3E%3Cpath d='M7 16h18v4H7z' fill='%232f3f63'/%3E%3C/svg%3E"><title>图片转 GLB · 建筑推断 / 主体 3D / 浮雕板</title>
-<link rel="stylesheet" href="./css/style.css?v=28">
+<link rel="stylesheet" href="./css/style.css?v=29">
 <script type="importmap">
 {
   "imports": {
@@ -89,15 +89,16 @@
 
       <section class="card" id="roiCard" hidden>
         <h2>主体范围 · 建筑推断</h2>
-        <p class="hint">在图上<b style="color:#7fdcff">拖框</b>圈出要推断的主体：单栋（主楼 / 配楼 / 亭子 / 游廊）用对应形制模板；<b style="color:#7fdcff">框住整幅场景或局部</b>选「场景/局部」，完整保留框内画面并向侧、背扩展，不强加屋顶。可拖动框体、拖角调整；不框则自动识别最高屋顶的主楼。</p>
-        <div class="segmented five" id="roiTypeSeg" style="margin:10px 0 2px">
+        <p class="hint">在图上<b style="color:#7fdcff">拖框</b>圈出要推断的主体：单栋（主楼 / 配楼 / 亭子 / 游廊）用对应形制模板；<b style="color:#7fdcff">框住整幅场景或局部</b>选「场景/局部」，完整保留框内画面并向侧、背扩展，不强加屋顶；<b style="color:#7fdcff">选「院落重建」</b>则对整幅全景自动拆成主楼 / 双亭 / 双廊 / 喷泉等多栋独立建筑，按院落布局拼装。可拖动框体、拖角调整；不框则自动识别最高屋顶的主楼。</p>
+        <div class="segmented six" id="roiTypeSeg" style="margin:10px 0 2px">
           <button type="button" data-type="auto" class="on">自动</button>
           <button type="button" data-type="hall">楼阁</button>
           <button type="button" data-type="pavilion">攒尖亭</button>
           <button type="button" data-type="corridor">游廊</button>
           <button type="button" data-type="scene">场景/局部</button>
+          <button type="button" data-type="courtyard">院落重建</button>
         </div>
-        <p class="hint" id="roiTypeHint" style="margin:2px 0 0">自动按框形判断：整幅 / 大区域 → 场景/局部（保留全部元素、扩展侧背），近方形 → 攒尖亭，长条 → 游廊；也可手动指定，参数随形制切换。</p>
+        <p class="hint" id="roiTypeHint" style="margin:2px 0 0">自动按框形判断：整幅 / 大区域 → 场景/局部（保留全部元素、扩展侧背），近方形 → 攒尖亭，长条 → 游廊；选「院落重建」对整幅图做多栋独立院落复原（主楼 + 双亭 + 双廊 + 喷泉），无需框选。</p>
         <div class="mask-stage" id="roiStage">
           <canvas id="roiCanvas"></canvas>
           <div class="mask-loading" id="roiLoading" hidden>正在识别主体…</div>
@@ -235,6 +236,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script type="module" src="./js/app.js?v=36"></script>
+<script type="module" src="./js/app.js?v=39"></script>
 </body>
 </html>

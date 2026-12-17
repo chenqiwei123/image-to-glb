@@ -15,6 +15,7 @@ import { segmentSubject, maskFromDepth, makeMaskSampler } from './subject.js?v=2
 import { MaskEditor } from './mask-editor.js?v=1';
 import { RoiEditor } from './roi-editor.js?v=1';
 import { detectHall, cropFacade, buildArchGroup } from './arch-core.js?v=35';
+import { buildCourtyardGroup } from './courtyard-core.js?v=3';
 
 /* ---------------- state ---------------- */
 const params = {
@@ -116,8 +117,10 @@ const ARCH_TYPE_PRESETS = {
   corridor: { archDepth: 0.2, archRoof: 0.12, archEave: 0.05, archFlare: 0.02, archRelief: 0.008 },
   // 场景 / 局部：浅进深、低浮雕、屋顶参数不参与（场景体块只做薄压顶收口）
   scene: { archDepth: 0.32, archRoof: 0.1, archEave: 0.03, archFlare: 0.01, archRelief: 0.006 },
+  // 院落重建：多栋独立建筑拼装，滑块仅用于 UI 同步，各栋用形制默认参数
+  courtyard: { archDepth: 0.55, archRoof: 0.2, archEave: 0.06, archFlare: 0.028, archRelief: 0.014 },
 };
-const ARCH_TYPE_NAME = { hall: '楼阁', pavilion: '攒尖亭', corridor: '游廊', scene: '场景/局部' };
+const ARCH_TYPE_NAME = { hall: '楼阁', pavilion: '攒尖亭', corridor: '游廊', scene: '场景/局部', courtyard: '院落重建' };
 function inferArchKind(roi) {
   if (!roi) return 'hall';
   const pw = state.pixelW, ph = state.pixelH;
@@ -476,6 +479,20 @@ function cropRoiFacade(img, roi, outW = 1400) {
 }
 
 function buildArchModel(p, sourceOverride) {
+  // 院落重建：整幅全景 → 多栋独立建筑（主楼/亭/廊/喷泉）+ 院落布局，不依赖单框选
+  if (params.archType === 'courtyard') {
+    roiEditor.setVisible(true);
+    if (roiEditor.img !== state.img) {
+      roiEditor.setImage(state.img, state.pixelW, state.pixelH);
+    }
+    return buildCourtyardGroup({
+      img: state.img,
+      imgW: state.imgW,
+      imgH: state.imgH,
+      params: p,
+    });
+  }
+
   // 主体类型：有框选时按“手动指定 / 框形自动推断”，无框选（全图主楼）固定为楼阁
   const kind = state.archRoi
     ? (params.archType === 'auto' ? inferArchKind(state.archRoi) : params.archType)
@@ -588,7 +605,9 @@ async function rebuild(resetCache = false) {
 
   const wantsSubject = params.mode === 'subject';
   const wantsAI = params.source === 'ai';
-  const needDepth = wantsAI && !state.depthMap;
+  // 院落重建用各栋照片墙身 + 程序化推演，不依赖 AI 深度，跳过模型下载/失败阻断
+  const isCourtyard = params.mode === 'arch' && params.archType === 'courtyard';
+  const needDepth = wantsAI && !state.depthMap && !isCourtyard;
   const needMask = wantsSubject && !state.mask;
 
   // 先把现成的东西渲染出来（低起伏占位），避免长时间白屏

@@ -257,6 +257,8 @@ html, body {
 .segmented.four button { font-size: 11.5px; padding: 0 2px; white-space: nowrap; }
 .segmented.five { grid-template-columns: repeat(5, 1fr); }
 .segmented.five button { font-size: 10.5px; padding: 0 1px; white-space: nowrap; }
+.segmented.six { grid-template-columns: repeat(6, 1fr); }
+.segmented.six button { font-size: 10px; padding: 0 1px; white-space: nowrap; }
 
 .segmented button {
   height: 30px;

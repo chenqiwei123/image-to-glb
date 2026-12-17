@@ -472,3 +472,140 @@ export function buildCourtyardGroup({ img, imgW, imgH, subjects = null, params =
   };
   return root;
 }
+
+/* ==================================================================
+ * 多主体编辑器支持：模板 / 自动识别 → 编辑器 items；编辑后的 items →
+ * buildCourtyardGroup 需要的 subjects（裁剪框 + 3D 布局自动推算）。
+ * 坐标约定：编辑器 rect 用“采样像素”（state.pixelW/H）；facade 用相对
+ * 原图宽高的归一化值（0..1），与 cropFacadeNorm 一致。
+ * ================================================================== */
+
+const COURTYARD_TYPE_LABEL = {
+  hall: '楼阁/主楼',
+  pavilion: '攒尖亭',
+  corridor: '游廊',
+  fountain: '喷泉',
+};
+
+/** 各类型在院落坐标系里的默认摆放（由谐奇趣校准模板反推），用于把图像位置映射到 3D */
+const LAYOUT_DEF = {
+  // z 默认前后、scale 默认大小、wStd/bStd 为校准模板里的归一化面宽/台基底、
+  // kx 为“归一化中轴偏移 → 3D x”的横向系数（亭/廊按各自展开宽度标定）
+  hall: { z: -2.5, scale: 1.35, wStd: 0.49, bStd: 0.665, kx: 0 },
+  pavilion: { z: -1.55, scale: 0.82, wStd: 0.17, bStd: 0.475, kx: 6.62 },
+  corridor: { z: -1.25, scale: 1.1, wStd: 0.268, bStd: 0.7, kx: 12.73 },
+  fountain: { z: 1.9, scale: 1.35, wStd: 0.44, bStd: 0.9, kx: 4.0 },
+};
+
+function clampNum(v, a, b) {
+  return v < a ? a : v > b ? b : v;
+}
+
+/**
+ * 标准模板（谐奇趣标定 / 通用对称）→ 多主体编辑器 items。
+ * 建筑项的 rect 即“檐口→台基”的墙身框（与 facade 一致）；喷泉给前景中央框。
+ */
+export function templateSubjectItemsFor(name, iw, ih, pw, ph) {
+  const tpl = resolveCourtyardSubjects({ name, w: iw, h: ih });
+  return tpl.map((s, idx) => {
+    let rect;
+    if (s.type === 'fountain') {
+      rect = { x: pw * 0.28, y: ph * 0.6, w: pw * 0.44, h: ph * 0.36 };
+    } else {
+      const f = s.facade;
+      rect = {
+        x: (f.cx - f.bodyW / 2) * pw,
+        y: f.eaveY * ph,
+        w: f.bodyW * pw,
+        h: (f.bodyBottom - f.eaveY) * ph,
+      };
+    }
+    return {
+      id: s.id || `t${idx}`,
+      type: s.type,
+      name: s.name || COURTYARD_TYPE_LABEL[s.type] || s.type,
+      rect,
+      enabled: true,
+      facade: s.facade ? { ...s.facade } : undefined,
+    };
+  });
+}
+
+/**
+ * 自动识别入口（供「自动识别主体」按钮调用）。
+ * 当前对谐奇趣样本返回按屋顶颜色连通域校准的 6 主体框（精确），
+ * 其它图返回通用中轴对称模板；后续可在此接入红/黄瓦连通域 + detectHall
+ * 的像素级检测，失败时回退模板，保证始终可用。
+ */
+export function detectCourtyardSubjects(img, pixels, pw, ph, iw, ih) {
+  const name = img && img.src ? String(img.src).split('/').pop() : '';
+  return templateSubjectItemsFor(name, iw, ih, pw, ph);
+}
+
+/** 编辑器 item → 归一化 facade（裁剪框）。模板项直接用保存的 facade；手拖项按框推算 */
+function facadeFromItem(item, pw, ph) {
+  if (item.facade) return { ...item.facade };
+  const r = item.rect;
+  return {
+    cx: (r.x + r.w / 2) / pw,
+    bodyW: r.w / pw,
+    // 手拖框通常把屋顶也框进去：取框高上 15% 作为屋檐檐口，其余为墙身
+    eaveY: (r.y + r.h * 0.15) / ph,
+    bodyBottom: (r.y + r.h) / ph,
+  };
+}
+
+/** 由归一化 facade 推算该栋在院落坐标系里的摆放（中轴左右、前后、大小） */
+function layoutForSubject(type, f) {
+  const d = LAYOUT_DEF[type] || LAYOUT_DEF.hall;
+  const cx = f.cx;
+  const b = f.bodyBottom;
+  const w = f.bodyW;
+  let x = 0;
+  if (type === 'pavilion' || type === 'corridor') {
+    x = clampNum((cx - 0.5) * d.kx, -5.8, 5.8);
+  } else if (type === 'fountain') {
+    x = clampNum((cx - 0.5) * d.kx, -1.6, 1.6);
+  }
+  const z = clampNum(d.z + (b - d.bStd) * (type === 'fountain' ? 1.5 : 2.0), -3.4, 3.2);
+  const scale = clampNum(d.scale * (w / d.wStd), 0.6, 1.75);
+  return { x, z, scale, rotY: 0 };
+}
+
+/**
+ * 编辑器 items（采样像素框 + 类型 + 保留状态）→ buildCourtyardGroup 的 subjects。
+ * 仅保留 enabled 且框有效的主体；建筑项带 facade，喷泉为程序化主体。
+ */
+export function courtyardSubjectsFromRects(items, iw, ih, pw, ph) {
+  const out = [];
+  for (const it of items || []) {
+    if (it.enabled === false) continue;
+    if (!it.rect || it.rect.w < 12 || it.rect.h < 12) continue;
+    const type = it.type || 'hall';
+    if (type === 'fountain') {
+      const f = {
+        cx: (it.rect.x + it.rect.w / 2) / pw,
+        bodyW: it.rect.w / pw,
+        bodyBottom: (it.rect.y + it.rect.h) / ph,
+      };
+      out.push({
+        id: it.id,
+        name: it.name || COURTYARD_TYPE_LABEL.fountain,
+        type: 'fountain',
+        layout: layoutForSubject('fountain', f),
+      });
+      continue;
+    }
+    const f = facadeFromItem(it, pw, ph);
+    out.push({
+      id: it.id,
+      name: it.name || COURTYARD_TYPE_LABEL[type] || type,
+      type,
+      facade: f,
+      // 主楼腰檐位置按谐奇趣照片校准（skirtAt≈0.73 对准照片腰檐）
+      params: type === 'hall' ? { skirtAt: 0.73 } : undefined,
+      layout: layoutForSubject(type, f),
+    });
+  }
+  return out;
+}

@@ -15,7 +15,8 @@ import { segmentSubject, maskFromDepth, makeMaskSampler } from './subject.js?v=2
 import { MaskEditor } from './mask-editor.js?v=1';
 import { RoiEditor } from './roi-editor.js?v=1';
 import { detectHall, cropFacade, buildArchGroup } from './arch-core.js?v=35';
-import { buildCourtyardGroup } from './courtyard-core.js?v=3';
+import { buildCourtyardGroup, detectCourtyardSubjects, courtyardSubjectsFromRects } from './courtyard-core.js?v=4';
+import { MultiRoiEditor } from './multi-roi-editor.js?v=1';
 
 /* ---------------- state ---------------- */
 const params = {
@@ -110,6 +111,18 @@ const roiEditor = new RoiEditor({
   statusEl: $('roiStatus'),
   loadingEl: $('roiLoading'),
 });
+
+/* 院落重建 · 多主体框选编辑器（与单框 RoiEditor 共用 #roiCard，仅院落模式显示） */
+const multiRoiEditor = new MultiRoiEditor({
+  canvas: $('multiRoiCanvas'),
+  list: $('multiRoiList'),
+  autoBtn: $('mroiAutoBtn'),
+  addBtn: $('mroiAddBtn'),
+  clearBtn: $('mroiClearBtn'),
+  applyBtn: $('mroiApplyBtn'),
+  statusEl: $('mroiStatus'),
+  loadingEl: $('mroiLoading'),
+});
 /* 主体类型预设：切换形制时把进深 / 屋顶 / 出檐等滑块同步到该类建筑的合理比例 */
 const ARCH_TYPE_PRESETS = {
   hall: { archDepth: 0.55, archRoof: 0.2, archEave: 0.06, archFlare: 0.028, archRelief: 0.014 },
@@ -171,11 +184,41 @@ roiEditor.onAuto = () => {
   rebuild(false);
 };
 
+multiRoiEditor.onApply = (items) => {
+  state.courtyardItems = items;
+  state.det = null;
+  state.facadeCanvas = null;
+  const n = items.filter((it) => it.enabled).length;
+  toast(`已应用 ${n} 个主体，正在重建院落…`);
+  rebuild(false);
+};
+multiRoiEditor.onAuto = () => {
+  if (!state.img) return;
+  const items = detectCourtyardSubjects(state.img, state.pixels, state.pixelW, state.pixelH, state.imgW, state.imgH);
+  state.courtyardItems = items;
+  multiRoiEditor.setItems(items);
+  toast('已按标准院落模板识别主体，可在彩框上微调后应用');
+};
+
+/* 院落模式显示多主体编辑器、隐藏单框；其余类型反之（幂等，渲染时同步） */
+function syncRoiModeUI() {
+  const isC = params.mode === 'arch' && params.archType === 'courtyard';
+  const multi = $('multiRoiBox');
+  if (multi) multi.hidden = !isC;
+  const stage = $('roiStage');
+  if (stage) stage.hidden = isC;
+  const autoBtn = $('roiAutoBtn');
+  if (autoBtn) autoBtn.hidden = isC;
+  const applyBtn = $('roiApplyBtn');
+  if (applyBtn) applyBtn.hidden = isC;
+}
+
 /* 主体类型分段控件（自动 / 楼阁 / 攒尖亭 / 游廊） */
 const roiTypeSeg = $('roiTypeSeg');
 function syncRoiTypeSeg() {
   if (!roiTypeSeg) return;
   [...roiTypeSeg.children].forEach((b) => b.classList.toggle('on', b.dataset.type === params.archType));
+  syncRoiModeUI();
 }
 if (roiTypeSeg) {
   roiTypeSeg.addEventListener('click', (e) => {
@@ -482,13 +525,24 @@ function buildArchModel(p, sourceOverride) {
   // 院落重建：整幅全景 → 多栋独立建筑（主楼/亭/廊/喷泉）+ 院落布局，不依赖单框选
   if (params.archType === 'courtyard') {
     roiEditor.setVisible(true);
-    if (roiEditor.img !== state.img) {
-      roiEditor.setImage(state.img, state.pixelW, state.pixelH);
+    syncRoiModeUI();
+    if (multiRoiEditor.img !== state.img) {
+      multiRoiEditor.setImage(state.img, state.pixelW, state.pixelH);
+      if (!state.courtyardItems) {
+        state.courtyardItems = detectCourtyardSubjects(
+          state.img, state.pixels, state.pixelW, state.pixelH, state.imgW, state.imgH
+        );
+      }
+      multiRoiEditor.setItems(state.courtyardItems);
     }
+    const subjects = courtyardSubjectsFromRects(
+      state.courtyardItems || [], state.imgW, state.imgH, state.pixelW, state.pixelH
+    );
     return buildCourtyardGroup({
       img: state.img,
       imgW: state.imgW,
       imgH: state.imgH,
+      subjects,
       params: p,
     });
   }
@@ -501,6 +555,7 @@ function buildArchModel(p, sourceOverride) {
 
   // 框选编辑器底图（手动框由编辑器自身保持，不被自动框覆盖）
   roiEditor.setVisible(true);
+  syncRoiModeUI();
   if (roiEditor.img !== state.img) {
     roiEditor.setImage(state.img, state.pixelW, state.pixelH);
   }
@@ -596,11 +651,13 @@ async function rebuild(resetCache = false) {
     state.facadeCanvas = null;
     state.archRoi = null;
     state.archKind = 'hall';
+    state.courtyardItems = null;
     params.archType = 'auto';
     syncRoiTypeSeg();
     applyArchPreset('hall');
     maskEditor.reset();
     roiEditor.reset();
+    multiRoiEditor.reset();
   }
 
   const wantsSubject = params.mode === 'subject';
@@ -1149,4 +1206,4 @@ if (bootImg) {
 }
 
 // 调试入口：控制台可访问 __debug.viewer / __debug.state / __debug.maskEditor
-window.__debug = { viewer, state, params, maskEditor, roiEditor };
+window.__debug = { viewer, state, params, maskEditor, roiEditor, multiRoiEditor };

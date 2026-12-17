@@ -559,7 +559,8 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
 }
 
 #maskCanvas,
-#roiCanvas {
+#roiCanvas,
+#multiRoiCanvas {
   display: block;
   width: 100%;
   height: auto;
@@ -602,6 +603,21 @@ input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
 
 .mask-legend .lg-keep { background: #3a4a63; border: 1px solid #5a7299; }
 .mask-legend .lg-del { background: rgba(255, 74, 74, .55); border: 1px solid #ff6a6a; }
+
+/* 院落重建 · 多主体编辑器 */
+.mroi-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.mroi-tools .btn { flex: 1 1 auto; padding: 7px 8px; font-size: 11.5px; white-space: nowrap; }
+.mroi-list { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; max-height: 232px; overflow-y: auto; padding-right: 2px; }
+.mroi-item { display: flex; align-items: center; gap: 6px; background: #0e131a; border: 1px solid var(--line-soft); border-radius: 8px; padding: 6px 8px; }
+.mroi-item.selected { border-color: #46d6ff; box-shadow: 0 0 0 1px rgba(70, 214, 255, .35); }
+.mroi-dot { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; }
+.mroi-idx { font-size: 11px; color: var(--muted); width: 14px; flex: 0 0 auto; text-align: center; }
+.mroi-type { flex: 1 1 auto; min-width: 0; background: #11161f; color: #dce8ff; border: 1px solid var(--line-soft); border-radius: 6px; padding: 4px 6px; font-size: 11.5px; }
+.mroi-keep { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted-2); white-space: nowrap; flex: 0 0 auto; }
+.mroi-keep input { margin: 0; }
+.mroi-del { width: 24px; height: 24px; flex: 0 0 auto; border-radius: 6px; border: 1px solid var(--line-soft); background: transparent; color: #ff8a8a; cursor: pointer; font-size: 15px; line-height: 1; padding: 0; }
+.mroi-del:hover { background: rgba(255, 90, 90, .16); border-color: #ff6a6a; }
+.mroi-empty { font-size: 11.5px; color: var(--muted-2); margin: 4px 0; }
 
 @media (max-width: 860px) {
   #app { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr; }

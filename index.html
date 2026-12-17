@@ -99,6 +99,23 @@
           <button type="button" data-type="courtyard">院落重建</button>
         </div>
         <p class="hint" id="roiTypeHint" style="margin:2px 0 0">自动按框形判断：整幅 / 大区域 → 场景/局部（保留全部元素、扩展侧背），近方形 → 攒尖亭，长条 → 游廊；选「院落重建」对整幅图做多栋独立院落复原（主楼 + 双亭 + 双廊 + 喷泉），无需框选。</p>
+        <div id="multiRoiBox" hidden>
+          <p class="hint" style="margin:8px 0 4px">院落多主体：图上每个彩框是一栋独立建筑 / 喷泉。<b style="color:#7fdcff">空白处拖框</b>新增主体，点框选中后可拖动、拖角缩放；在下方列表改类型、勾选保留或删除，再点「应用并重建院落」。</p>
+          <div class="mask-stage" id="multiRoiStage">
+            <canvas id="multiRoiCanvas"></canvas>
+            <div class="mask-loading" id="mroiLoading" hidden>正在识别主体…</div>
+          </div>
+          <div class="mroi-tools">
+            <button id="mroiAutoBtn" class="btn ghost" type="button">自动识别主体</button>
+            <button id="mroiAddBtn" class="btn ghost" type="button">＋ 拖框新增</button>
+            <button id="mroiClearBtn" class="btn ghost" type="button">清空</button>
+          </div>
+          <div class="mroi-list" id="multiRoiList"></div>
+          <div class="row" style="margin-top:8px">
+            <button id="mroiApplyBtn" class="btn primary" type="button">应用并重建院落</button>
+          </div>
+          <p class="hint" id="mroiStatus" style="margin-bottom:0"></p>
+        </div>
         <div class="mask-stage" id="roiStage">
           <canvas id="roiCanvas"></canvas>
           <div class="mask-loading" id="roiLoading" hidden>正在识别主体…</div>
@@ -236,6 +253,6 @@
 
 <div id="toast" class="toast"></div>
 
-<script type="module" src="./js/app.js?v=39"></script>
+<script type="module" src="./js/app.js?v=40"></script>
 </body>
 </html>

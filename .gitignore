@@ -6,6 +6,8 @@ Thumbs.db
 
 # 云端图生 3D 的大体积二进制与中间素材（效果图 PNG 保留进仓库）
 output/ai/*.glb
+# 例外：整幅谐奇趣院落整体生成的核心交付 GLB（约 34.5MB，随仓库发布以便在线查看/下载）
+!output/ai/xieqiqu-courtyard-ai.glb
 output/ai/*.zip
 output/ai/hall-ai-input.png
 output/ai/xieqiqu-hall-crop.png
